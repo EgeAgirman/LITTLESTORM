@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1bd048155a40e374fad0f7412ab05d99, type: 3}
+  m_Name: Station_EnergyRefinery
+  m_EditorClassIdentifier: Assembly-CSharp::LittleStorm.Data.StationDefinition
+  stationId: conv_energy_01
+  displayName: Enerji Rafinerisi
+  kind: 1
+  inputResource: {fileID: 11400000, guid: d1b6bd83453e3a84ca2c853b4c94d24c, type: 2}
+  inputCostPerCycle: 2
+  outputResource: {fileID: 11400000, guid: 753a210d4b3500f4d84194d6b279c4ff, type: 2}
+  outputAmountPerCycle: 1
+  cycleDuration: 4.5
+  maxInputBuffer: 12
+  maxOutputBuffer: 8
+  requiresSafeEnergyZone: 0

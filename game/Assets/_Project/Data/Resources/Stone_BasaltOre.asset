@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e9130d182b382e4e801d9b982a1e066, type: 3}
+  m_Name: Stone_BasaltOre
+  m_EditorClassIdentifier: Assembly-CSharp::LittleStorm.Data.ResourceDefinition
+  type: 5
+  displayName: Bazalt Cevheri
+  requiredTool: 1
+  accentColor: {r: 0.18, g: 0.22, b: 0.3, a: 1}
+  icon: {fileID: 0}
+  stackItemPrefab: {fileID: 0}
+  stackItemScale: {x: 0.42, y: 0.18, z: 0.42}
+  stackHeightOffset: 0.2
+  carryWeight: 1
+  isHighRiskResource: 1
