@@ -324,9 +324,10 @@ namespace LittleStorm.World
             Matrix4x4 prev = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
 
-            float w = Mathf.Min(480f, virtW - 60f);
-            float h = isAwakened ? 96f : 84f;
-            Rect r = new Rect((virtW - w) * 0.5f, virtH - h - 78f, w, h);
+            float safeBottom = Screen.safeArea.yMin / scale;
+            float w = Mathf.Min(500f, virtW - 60f);
+            float h = isAwakened ? 116f : 104f;
+            Rect r = new Rect((virtW - w) * 0.5f, Mathf.Max(90f, virtH - safeBottom - h - 72f), w, h);
 
             GUILayout.BeginArea(r, cardStyle);
             string badge = isAwakened ? "✨ UYANDIRILMIŞ USTA HEYKELİ" : "🗿 KADİM USTA HEYKELİ";

@@ -47,7 +47,12 @@ namespace LittleStorm.Combat
         private float hpBarWidth = 1.08f;
         private Camera cachedCam;
         private Renderer[] cachedVisualRenderers;
+        private EnemyProceduralAnimator proceduralAnimator;
+        private ClockworkOwlAnimator owlAnimator;
         private float hitFlashTimer;
+        private bool movedThisFrame;
+        private bool usesKungFuDashStrike;
+        private bool usesClockworkProjectile;
 
         private static MaterialPropertyBlock sharedFlashMpb;
         private static Material sharedHpTrackMat;
@@ -109,6 +114,8 @@ namespace LittleStorm.Combat
 
             visualRoot = visual != null ? visual : transform;
             cachedVisualRenderers = visualRoot.GetComponentsInChildren<Renderer>(true);
+            proceduralAnimator = visualRoot.GetComponent<EnemyProceduralAnimator>() ?? GetComponentInChildren<EnemyProceduralAnimator>();
+            owlAnimator = visualRoot.GetComponent<ClockworkOwlAnimator>() ?? GetComponentInChildren<ClockworkOwlAnimator>();
             telegraphIndicator = telegraph;
             if (telegraphIndicator != null) telegraphIndicator.gameObject.SetActive(false);
 
@@ -116,6 +123,20 @@ namespace LittleStorm.Combat
             dynamicDropColor = dropCol;
             dropAmount = Mathf.Max(1, amount);
             spawnPosition = transform.position;
+            usesKungFuDashStrike = (biomeIndex == 12 && !isRanged);
+            usesClockworkProjectile = (biomeIndex == 13);
+            if (usesKungFuDashStrike)
+            {
+                attackRange = isGuardian ? 4.4f : 3.8f;
+                telegraphDuration = 0.52f;
+            }
+            else if (usesClockworkProjectile)
+            {
+                archetype = isGuardian ? EnemyArchetype.Guardian : EnemyArchetype.RangedArea;
+                attackRange = isGuardian ? 7.2f : 6.5f;
+                detectRange = 11.0f;
+                telegraphDuration = 0.68f;
+            }
             EnsureWorldHealthBar();
         }
 
@@ -271,7 +292,14 @@ namespace LittleStorm.Combat
             if (playerTarget == null) return;
 
             if (cooldownTimer > 0f) cooldownTimer -= Time.deltaTime;
-            if (isTelegraphing) return;
+            if (isTelegraphing)
+            {
+                if (proceduralAnimator != null) proceduralAnimator.SetMoveSpeed(0f);
+                if (owlAnimator != null) owlAnimator.SetMoveSpeed(0f);
+                return;
+            }
+
+            movedThisFrame = false;
 
             bool stormBoost = StormController.Instance != null &&
                               StormController.Instance.CurrentPhase == StormPhase.ActiveStorm;
@@ -283,7 +311,12 @@ namespace LittleStorm.Combat
             float sqrDist = toPlayer.sqrMagnitude;
 
             // Performance sleep: distant enemies in other biomes skip full AI updates
-            if (sqrDist > 40f * 40f) return;
+            if (sqrDist > 40f * 40f)
+            {
+                if (proceduralAnimator != null) proceduralAnimator.SetMoveSpeed(0f);
+                if (owlAnimator != null) owlAnimator.SetMoveSpeed(0f);
+                return;
+            }
 
             float dist = Mathf.Sqrt(sqrDist);
             float stopDist = Mathf.Max(1.45f, attackRange * 0.72f);
@@ -317,6 +350,15 @@ namespace LittleStorm.Combat
             {
                 MoveToward(spawnPosition, moveSpeed * 0.7f);
             }
+
+            if (proceduralAnimator != null)
+            {
+                proceduralAnimator.SetMoveSpeed(movedThisFrame ? 1f : 0f);
+            }
+            if (owlAnimator != null)
+            {
+                owlAnimator.SetMoveSpeed(movedThisFrame ? 1f : 0f);
+            }
         }
 
         private void MoveToward(Vector3 targetPos, float speed)
@@ -328,6 +370,7 @@ namespace LittleStorm.Combat
             dir.Normalize();
             transform.position += dir * (speed * Time.deltaTime);
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), 10f * Time.deltaTime);
+            movedThisFrame = true;
         }
 
         private IEnumerator TelegraphAndStrikeRoutine(Vector3 lockedTargetPos)
@@ -337,7 +380,7 @@ namespace LittleStorm.Combat
             if (telegraphIndicator != null)
             {
                 telegraphIndicator.gameObject.SetActive(true);
-                if (archetype == EnemyArchetype.RangedArea)
+                if (archetype == EnemyArchetype.RangedArea || usesClockworkProjectile)
                 {
                     telegraphIndicator.position = new Vector3(lockedTargetPos.x, transform.position.y + 0.05f, lockedTargetPos.z);
                 }
@@ -352,33 +395,155 @@ namespace LittleStorm.Combat
             {
                 if (!IsAlive) yield break;
                 elapsed += Time.deltaTime;
+                float norm = Mathf.Clamp01(elapsed / telegraphDuration);
+                if (proceduralAnimator != null)
+                {
+                    proceduralAnimator.SetTelegraphWindup(true, norm);
+                }
+                if (owlAnimator != null)
+                {
+                    owlAnimator.SetTelegraphWindup(true, norm);
+                }
                 if (telegraphIndicator != null)
                 {
-                    float s = Mathf.Lerp(0.3f, attackRange * 1.4f, elapsed / telegraphDuration);
+                    float targetScale = usesClockworkProjectile ? 3.2f : attackRange * 1.4f;
+                    float s = Mathf.Lerp(0.35f, targetScale, norm);
                     telegraphIndicator.localScale = new Vector3(s, 0.05f, s);
                 }
                 yield return null;
             }
 
             if (telegraphIndicator != null) telegraphIndicator.gameObject.SetActive(false);
+            if (proceduralAnimator != null) proceduralAnimator.TriggerStrike();
+            if (owlAnimator != null) owlAnimator.TriggerStrike();
+
+            // Clockwork Owl Attack: launch visible spinning glowing golden cogwheel projectile!
+            if (usesClockworkProjectile)
+            {
+                Vector3 launchOrigin = transform.position + Vector3.up * 1.95f;
+                Vector3 impactPos = new Vector3(lockedTargetPos.x, transform.position.y + 0.12f, lockedTargetPos.z);
+                yield return StartCoroutine(LaunchClockworkCogProjectile(launchOrigin, impactPos));
+            }
+
+            // Kung-Fu Dash Strike (Biome 13 Panda Monks): rapid forward lunge + Bo-staff impact + player knockback!
+            if (usesKungFuDashStrike)
+            {
+                Vector3 lungeDir = lockedTargetPos - transform.position;
+                lungeDir.y = 0f;
+                float distToLock = lungeDir.magnitude;
+                if (distToLock > 0.1f)
+                {
+                    lungeDir /= distToLock;
+                    transform.rotation = Quaternion.LookRotation(lungeDir, Vector3.up);
+                    float dashDist = Mathf.Min(distToLock + 0.55f, 3.6f);
+                    float dashTime = 0.16f;
+                    float tDash = 0f;
+                    Vector3 startPos = transform.position;
+                    Vector3 endPos = startPos + lungeDir * dashDist;
+                    while (tDash < dashTime)
+                    {
+                        if (!IsAlive) yield break;
+                        tDash += Time.deltaTime;
+                        float u = Mathf.Clamp01(tDash / dashTime);
+                        float easeOut = 1f - (1f - u) * (1f - u);
+                        transform.position = Vector3.Lerp(startPos, endPos, easeOut);
+                        yield return null;
+                    }
+                }
+                SpawnDashImpactRing(transform.position + transform.forward * 0.85f);
+            }
 
             // Resolve strike with clear dodge window (dash grants i-frames)
             if (playerHealth == null) ResolvePlayerReferences();
             if (playerTarget != null && playerHealth != null)
             {
-                Vector3 strikeOrigin = archetype == EnemyArchetype.RangedArea ? lockedTargetPos : transform.position;
-                float hitRadius = archetype == EnemyArchetype.RangedArea ? 2.35f : attackRange + 0.65f;
+                Vector3 strikeOrigin = (archetype == EnemyArchetype.RangedArea || usesClockworkProjectile) ? lockedTargetPos : transform.position;
+                float hitRadius = (archetype == EnemyArchetype.RangedArea || usesClockworkProjectile) ? 2.45f : (usesKungFuDashStrike ? 2.45f : attackRange + 0.65f);
 
                 Vector3 delta = playerTarget.position - strikeOrigin;
                 delta.y = 0f;
                 if (delta.magnitude <= hitRadius)
                 {
                     playerHealth.TakeDamage(ComputeBalancedDamageToPlayer());
+                    if (usesKungFuDashStrike && playerTarget.TryGetComponent<CharacterController>(out var pcc) && pcc.enabled)
+                    {
+                        Vector3 pushDir = delta.sqrMagnitude > 0.01f ? delta.normalized : transform.forward;
+                        pcc.Move(pushDir * 1.45f);
+                    }
                 }
             }
 
             cooldownTimer = attackCooldown;
             isTelegraphing = false;
+        }
+
+        private IEnumerator LaunchClockworkCogProjectile(Vector3 fromPos, Vector3 toPos)
+        {
+            GameObject proj;
+            var cogPrefab = UnityEngine.Resources.Load<GameObject>("Biome14_Cogwheel");
+            if (cogPrefab != null)
+            {
+                proj = Instantiate(cogPrefab, fromPos, Quaternion.identity);
+                proj.transform.localScale = Vector3.one * 0.52f;
+                foreach (var c in proj.GetComponentsInChildren<Collider>(true)) Destroy(c);
+            }
+            else
+            {
+                proj = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                if (proj.TryGetComponent<Collider>(out var c)) Destroy(c);
+                proj.transform.position = fromPos;
+                proj.transform.localScale = new Vector3(0.55f, 0.10f, 0.55f);
+            }
+
+            float elapsed = 0f;
+            const float flightDur = 0.24f;
+            while (elapsed < flightDur && proj != null)
+            {
+                elapsed += Time.deltaTime;
+                float u = Mathf.Clamp01(elapsed / flightDur);
+                Vector3 p = Vector3.Lerp(fromPos, toPos, u);
+                p.y += Mathf.Sin(u * Mathf.PI) * 0.65f;
+                proj.transform.position = p;
+                proj.transform.Rotate(Vector3.up, 780f * Time.deltaTime, Space.Self);
+                yield return null;
+            }
+            if (proj != null) Destroy(proj);
+            SpawnDashImpactRing(toPos, new Color(1.00f, 0.78f, 0.18f, 0.90f));
+        }
+
+        private void SpawnDashImpactRing(Vector3 worldPos, Color? overrideColor = null)
+        {
+            var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            ring.name = "KungFuImpactRing";
+            if (ring.TryGetComponent<Collider>(out var c)) Destroy(c);
+            ring.transform.position = new Vector3(worldPos.x, worldPos.y + 0.08f, worldPos.z);
+            ring.transform.localScale = new Vector3(0.4f, 0.03f, 0.4f);
+            if (ring.TryGetComponent<Renderer>(out var r))
+            {
+                Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+                var m = new Material(unlit);
+                Color col = overrideColor ?? new Color(0.28f, 0.96f, 0.56f, 0.85f);
+                if (m.HasProperty(BaseColorId)) m.SetColor(BaseColorId, col);
+                if (m.HasProperty(ColorId)) m.SetColor(ColorId, col);
+                r.sharedMaterial = m;
+                r.shadowCastingMode = ShadowCastingMode.Off;
+            }
+            StartCoroutine(AnimateImpactRing(ring));
+        }
+
+        private static IEnumerator AnimateImpactRing(GameObject ring)
+        {
+            float elapsed = 0f;
+            const float dur = 0.28f;
+            while (elapsed < dur && ring != null)
+            {
+                elapsed += Time.deltaTime;
+                float u = Mathf.Clamp01(elapsed / dur);
+                float s = Mathf.Lerp(0.4f, 3.2f, 1f - (1f - u) * (1f - u));
+                ring.transform.localScale = new Vector3(s, Mathf.Lerp(0.04f, 0.004f, u), s);
+                yield return null;
+            }
+            if (ring != null) Destroy(ring);
         }
 
         private float ComputeBalancedDamageToPlayer()
@@ -406,6 +571,8 @@ namespace LittleStorm.Combat
             currentHealth -= amount;
             hitFlashTimer = 0.11f;
             SetHitFlash(true);
+            if (proceduralAnimator != null) proceduralAnimator.TriggerHitRecoil();
+            if (owlAnimator != null) owlAnimator.TriggerHitRecoil();
             CombatFeedbackManager.ShowDamageNumber(transform.position, amount, isPlayerHit: false, isCritical: amount >= maxHit * 0.95f);
             GameAudioManager.PlayCombatHit();
 
@@ -440,6 +607,23 @@ namespace LittleStorm.Combat
 
             OnDefeated?.Invoke(this);
             LittleStorm.Progression.RunicAltarManager.NotifyEnemyDefeated();
+            if (hpBarRoot != null) hpBarRoot.gameObject.SetActive(false);
+            if (TryGetComponent<Collider>(out var mainCol)) mainCol.enabled = false;
+            if (proceduralAnimator != null || owlAnimator != null)
+            {
+                if (proceduralAnimator != null) proceduralAnimator.TriggerDeath();
+                if (owlAnimator != null) owlAnimator.TriggerDeath();
+                StartCoroutine(DisableAfterDeathAnim());
+            }
+            else
+            {
+                gameObject.SetActive(false);
+            }
+        }
+
+        private IEnumerator DisableAfterDeathAnim()
+        {
+            yield return new WaitForSeconds(0.45f);
             gameObject.SetActive(false);
         }
     }

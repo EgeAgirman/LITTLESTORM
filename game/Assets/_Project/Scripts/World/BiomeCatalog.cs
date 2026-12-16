@@ -32,7 +32,7 @@ namespace LittleStorm.World
         {
             "Yeşil Çayır", "Meşe Korusu", "Kireç Yaylası", "Kızıl Çam Ormanı", "Granit Sırtı",
             "Karanlık Bataklık", "Şeker Diyarı", "Kuru Bozkır", "Asit Vadisi", "Lav & Kül Ovası",
-            "Ladin Ormanı", "Mercan Resifi", "Lavanta Yaylası", "Gümüş Dağları", "Fırtına Bazaltı",
+            "Ladin Ormanı", "Mercan Resifi", "Zümrüt Bambu Vadisi", "Çark Vadisi", "Fırtına Bazaltı",
             "Obsidyen Geçidi", "Buzul Kıyısı", "Kuzey Tundra", "Kristal Mağarası", "Ametist Çölü",
             "Kızıl Kanyon", "Sülfür Krateri", "Safir Gölü", "Karanlık Orman", "Titanyum Platosu",
             "Yakut Zirvesi", "Kobalt Koyu", "Mistik Mantarlık", "Lav Kıyısı", "Gölge Vadisi",
@@ -166,12 +166,19 @@ namespace LittleStorm.World
                 foliage = new Color(0.96f, 0.36f, 0.40f);
                 stone = new Color(0.78f, 0.75f, 0.66f);
             }
-            else if (idx == 12) // Lavanta Yaylası — sunlit Provencal lavender & golden meadow
+            else if (idx == 12) // Zümrüt Bambu Vadisi — deep emerald bamboo forest & gray mountain slate
             {
-                ground = new Color(0.46f, 0.72f, 0.34f);
-                bark = new Color(0.36f, 0.24f, 0.15f);
-                foliage = new Color(0.20f, 0.50f, 0.28f);
-                stone = new Color(0.86f, 0.80f, 0.68f);
+                ground = new Color(0.18f, 0.56f, 0.26f);
+                bark = new Color(0.22f, 0.58f, 0.24f);
+                foliage = new Color(0.14f, 0.62f, 0.26f);
+                stone = new Color(0.46f, 0.48f, 0.50f);
+            }
+            else if (idx == 13) // Çark Vadisi — Antique Brass & Copper Steampunk Valley
+            {
+                ground = new Color(0.46f, 0.32f, 0.20f);
+                bark = new Color(0.68f, 0.36f, 0.18f);
+                foliage = new Color(0.92f, 0.72f, 0.22f);
+                stone = new Color(0.32f, 0.38f, 0.36f);
             }
 
             // Snappy, mobile-friendly respawn durations scaling proportionally across all 50 biomes

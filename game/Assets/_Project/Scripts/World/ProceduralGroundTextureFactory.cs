@@ -169,30 +169,50 @@ namespace LittleStorm.World
                                 }
                                 h += ripple * 0.12f - tideZone * 0.08f;
                             }
-                            // Biome 13 (Lavanta Yaylası): sunlit Provencal meadow grass + purple lavender rows & golden wildflower flecks
+                            // Biome 13 (Zümrüt Bambu Vadisi): rich emerald moss floor, jade earth & fallen bamboo leaves
                             else if (biome.Index == 12)
                             {
-                                Color warmMeadow = new Color(0.44f, 0.70f, 0.30f);
-                                Color sunGrass = new Color(0.58f, 0.78f, 0.34f);
-                                Color deepLavender = new Color(0.50f, 0.24f, 0.82f);
-                                Color softLavender = new Color(0.70f, 0.44f, 0.96f);
-                                Color goldenBloom = new Color(1.00f, 0.82f, 0.20f);
+                                Color deepMoss = new Color(0.14f, 0.44f, 0.20f);
+                                Color lushEmerald = new Color(0.24f, 0.62f, 0.28f);
+                                Color jadeEarth = new Color(0.18f, 0.34f, 0.22f);
+                                Color sunlitLeaf = new Color(0.48f, 0.76f, 0.32f);
 
-                                c = Color.Lerp(warmMeadow, sunGrass, Mathf.SmoothStep(0.25f, 0.82f, nMacro * 0.6f + tuft * 0.4f));
+                                c = Color.Lerp(deepMoss, lushEmerald, Mathf.SmoothStep(0.22f, 0.80f, nMacro * 0.62f + tuft * 0.38f));
 
-                                float lavBed = TileableNoise(u, v, 7, seed + 1319);
-                                float lavFine = TileableNoise(u, v, 24, seed + 1327);
-                                float lavMask = Mathf.SmoothStep(0.46f, 0.76f, lavBed * 0.65f + lavFine * 0.35f);
-                                Color lavCol = Color.Lerp(deepLavender, softLavender, lavFine);
-                                c = Color.Lerp(c, lavCol, lavMask * 0.72f);
+                                float earthPatch = TileableNoise(u, v, 6, seed + 1319);
+                                float earthMask = Mathf.SmoothStep(0.54f, 0.82f, earthPatch);
+                                c = Color.Lerp(c, jadeEarth, earthMask * 0.52f);
 
-                                float goldNoise = TileableNoise(u + 0.23f, v + 0.41f, 32, seed + 1361);
-                                if (goldNoise > 0.80f && lavMask < 0.35f)
+                                float leafFleck = TileableNoise(u + 0.23f, v + 0.41f, 34, seed + 1361);
+                                if (leafFleck > 0.76f)
                                 {
-                                    float gMask = Mathf.InverseLerp(0.80f, 0.94f, goldNoise);
-                                    c = Color.Lerp(c, goldenBloom, gMask * 0.75f);
+                                    float lMask = Mathf.InverseLerp(0.76f, 0.92f, leafFleck);
+                                    c = Color.Lerp(c, sunlitLeaf, lMask * 0.62f);
                                 }
-                                h += lavMask * 0.14f + tuft * 0.08f;
+                                h += tuft * 0.10f - earthMask * 0.06f;
+                            }
+                            // Biome 14 (Çark Vadisi): riveted weathered bronze-copper plates, patina seams & warm brass dust
+                            else if (biome.Index == 13)
+                            {
+                                Color bronzeBase = new Color(0.38f, 0.26f, 0.17f);
+                                Color copperWarm = new Color(0.58f, 0.36f, 0.20f);
+                                Color patinaSeam = new Color(0.18f, 0.56f, 0.50f);
+                                Color brassGleam = new Color(0.86f, 0.66f, 0.22f);
+
+                                c = Color.Lerp(bronzeBase, copperWarm, Mathf.SmoothStep(0.25f, 0.80f, nMacro * 0.65f + tuft * 0.35f));
+
+                                // Subtle tiled riveted bronze paving grid
+                                float gx = Mathf.Abs(Mathf.Repeat(u * 8f, 1f) - 0.5f) * 2f;
+                                float gy = Mathf.Abs(Mathf.Repeat(v * 8f, 1f) - 0.5f) * 2f;
+                                float seam = Mathf.SmoothStep(0.86f, 0.98f, Mathf.Max(gx, gy));
+                                c = Color.Lerp(c, patinaSeam, seam * 0.55f);
+
+                                float gleamNoise = TileableNoise(u + 0.17f, v + 0.31f, 24, seed + 1409);
+                                if (gleamNoise > 0.74f && seam < 0.3f)
+                                {
+                                    c = Color.Lerp(c, brassGleam, Mathf.InverseLerp(0.74f, 0.92f, gleamNoise) * 0.52f);
+                                }
+                                h += (1f - seam) * 0.12f;
                             }
                             else
                             {

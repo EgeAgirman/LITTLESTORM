@@ -19,6 +19,9 @@ namespace LittleStorm.World
         private float triggerRadius = 3.2f;
 
         private Transform crystalTransform;
+        private Transform outerHaloTransform;
+        private Transform innerHaloTransform;
+        private ParticleSystem motesPs;
         private Vector3 crystalBaseLocalPos;
         private Material glowMat;
         private Material ringMat;
@@ -52,13 +55,19 @@ namespace LittleStorm.World
             Transform floatingCrystal,
             Material runeGlowMat,
             Material groundRingMat,
-            Color baseGlowColor)
+            Color baseGlowColor,
+            Transform outerHalo = null,
+            Transform innerHalo = null,
+            ParticleSystem runeMotes = null)
         {
             altarId = id;
             biomeIndex = biomeIdx;
             questType = type;
             questTarget = targetCount;
             crystalTransform = floatingCrystal;
+            outerHaloTransform = outerHalo;
+            innerHaloTransform = innerHalo;
+            motesPs = runeMotes;
             if (crystalTransform != null)
                 crystalBaseLocalPos = crystalTransform.localPosition;
             glowMat = runeGlowMat;
@@ -70,11 +79,22 @@ namespace LittleStorm.World
 
         private void Update()
         {
+            float dt = Time.deltaTime;
+            float t = Time.time;
             if (crystalTransform != null)
             {
-                float t = Time.time;
-                crystalTransform.localPosition = crystalBaseLocalPos + Vector3.up * (Mathf.Sin(t * 2.3f) * 0.16f);
-                crystalTransform.Rotate(Vector3.up, 42f * Time.deltaTime, Space.World);
+                crystalTransform.localPosition = crystalBaseLocalPos + Vector3.up * (Mathf.Sin(t * 2.2f) * 0.16f);
+                crystalTransform.Rotate(Vector3.up, 44f * dt, Space.World);
+            }
+            if (outerHaloTransform != null)
+            {
+                outerHaloTransform.localPosition = crystalBaseLocalPos + Vector3.up * (Mathf.Sin(t * 2.2f) * 0.16f);
+                outerHaloTransform.Rotate(new Vector3(14f, 52f, 8f) * dt, Space.Self);
+            }
+            if (innerHaloTransform != null)
+            {
+                innerHaloTransform.localPosition = crystalBaseLocalPos + Vector3.up * (Mathf.Sin(t * 2.2f) * 0.16f);
+                innerHaloTransform.Rotate(new Vector3(-18f, -68f, 12f) * dt, Space.Self);
             }
 
             UpdateVisualGlow();
@@ -128,6 +148,11 @@ namespace LittleStorm.World
                 Color ringCol = new Color(targetCol.r, targetCol.g, targetCol.b, 0.78f);
                 if (ringMat.HasProperty("_BaseColor")) ringMat.SetColor("_BaseColor", ringCol);
             }
+            if (motesPs != null)
+            {
+                var main = motesPs.main;
+                main.startColor = new Color(targetCol.r, targetCol.g, targetCol.b, 0.85f);
+            }
         }
 
         private void OnGUI()
@@ -137,17 +162,18 @@ namespace LittleStorm.World
             var mgr = RunicAltarManager.EnsureInstance();
             EnsureStyles();
 
-            float scale = Mathf.Clamp(Screen.height / 760f, 0.85f, 2.2f);
+            float scale = Mathf.Clamp(Mathf.Min(Screen.width / 1280f, Screen.height / 720f), 0.65f, 2.5f);
             float virtW = Screen.width / scale;
             float virtH = Screen.height / scale;
+            float safeBottom = Screen.safeArea.yMin / scale;
 
             Matrix4x4 prev = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
 
-            float cardW = 450f;
-            float cardH = 236f;
+            float cardW = Mathf.Clamp(virtW - 120f, 400f, 470f);
+            float cardH = 252f;
             float x = (virtW - cardW) * 0.5f;
-            float y = virtH - cardH - 34f;
+            float y = Mathf.Max(90f, virtH - safeBottom - cardH - 64f);
 
             GUI.Box(new Rect(x, y, cardW, cardH), GUIContent.none, cardStyle);
             GUILayout.BeginArea(new Rect(x + 22f, y + 16f, cardW - 44f, cardH - 32f));

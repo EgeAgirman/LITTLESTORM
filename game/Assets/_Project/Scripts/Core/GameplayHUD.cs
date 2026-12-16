@@ -630,17 +630,18 @@ namespace LittleStorm.Core
             BiomeSpec standingBiome = BiomeCatalog.GetBiome(standingBiomeIdx);
             StoryActSpec act = BiomeStoryData.GetActForBiome(standingBiomeIdx);
 
-            // ── TOP-LEFT: Carved Wood & Mossy Stone Survival Cluster ──
+            // ── TOP-LEFT: Carved Wood & Mossy Stone Survival Cluster (unified 368px column) ──
             float safeLeft = Screen.safeArea.xMin / scale;
             float safeRight = (Screen.width - Screen.safeArea.xMax) / scale;
             float lx = safeLeft + 16f;
             float ly = 14f;
-            float rowW = 276f;
+            float chipW = 180f;
+            float rowW = chipW * 2f + 8f; // 368px exact column alignment
 
             // 1. 9-Sliced Mossy Stone Vitality Bar (100% edge-to-edge 9-sliced fill + clean heart icon)
             if (playerHealth != null)
             {
-                Rect hpRect = new Rect(lx, ly, rowW, 30f);
+                Rect hpRect = new Rect(lx, ly, rowW, 32f);
                 GUI.Box(hpRect, GUIContent.none, hpBgStyle);
 
                 float barLeft = hpRect.x + 2f;
@@ -664,10 +665,10 @@ namespace LittleStorm.Core
 
                 if (heartIconTex != null)
                 {
-                    GUI.DrawTexture(new Rect(hpRect.x + 8f, hpRect.y + 5f, 20f, 20f), heartIconTex);
+                    GUI.DrawTexture(new Rect(hpRect.x + 8f, hpRect.y + 6f, 20f, 20f), heartIconTex);
                 }
                 GUI.Label(hpRect, $"{Mathf.CeilToInt(playerHealth.CurrentHealth)} / {Mathf.CeilToInt(playerHealth.MaxHealth)}", hpLabelStyle);
-                ly += 36f;
+                ly += 38f;
             }
 
             // 2. Handcrafted Wood Log & Stone Rock Pouches (Custom Drawn Icons!)
@@ -677,7 +678,6 @@ namespace LittleStorm.Core
                 int woodCount = inventory.GetCountById(activeSpec.WoodId);
                 int stoneCount = inventory.GetCountById(activeSpec.StoneId);
 
-                float chipW = 180f;
                 float chipH = 38f;
                 Rect woodRect = new Rect(lx, ly, chipW, chipH);
                 Rect stoneRect = new Rect(lx + chipW + 8f, ly, chipW, chipH);
@@ -700,29 +700,28 @@ namespace LittleStorm.Core
                     int ps = inventory.GetCountById(prev.StoneId);
                     if (pw > 0 || ps > 0)
                     {
-                        float prevW = Mathf.Max(rowW, chipW * 2f + 8f);
-                        GUI.Box(new Rect(lx, ly, prevW, 32f), $"  B.{unlockedBiomeIdx}  {prev.WoodName}: {pw}  ·  {prev.StoneName}: {ps}", pillStyle);
+                        GUI.Box(new Rect(lx, ly, rowW, 32f), $"  B.{unlockedBiomeIdx}  {prev.WoodName}: {pw}  ·  {prev.StoneName}: {ps}", pillStyle);
                         ly += 38f;
                     }
                 }
             }
 
-            // 3. Carved Oak Axe & Chiseled Stone Pickaxe Tool Tags
+            // 3. Carved Oak Axe & Chiseled Stone Pickaxe Tool Tags (aligned to 368px column)
             if (toolUpgrades != null)
             {
-                GUI.Box(new Rect(lx, ly, 134f, 28f), $"🪓  Balta  Sv.{toolUpgrades.AxeLevel}", chipStyle);
-                GUI.Box(new Rect(lx + 142f, ly, 134f, 28f), $"  ⛏  Kazma  Sv.{toolUpgrades.PickaxeLevel}", pillStyle);
-                ly += 34f;
+                GUI.Box(new Rect(lx, ly, chipW, 32f), $"🪓  Balta  Sv.{toolUpgrades.AxeLevel}", chipStyle);
+                GUI.Box(new Rect(lx + chipW + 8f, ly, chipW, 32f), $"  ⛏  Kazma  Sv.{toolUpgrades.PickaxeLevel}", pillStyle);
+                ly += 38f;
             }
 
             // 4. Contextual Nature Status Banner
             if (ToolShopStation.ActiveShop != null)
             {
-                GUI.Box(new Rect(lx, ly, rowW, 28f), "  🌿  Demirci Tezgâhı Açık", pillSafeStyle);
+                GUI.Box(new Rect(lx, ly, rowW, 32f), "  🌿  Demirci Tezgâhı Açık", pillSafeStyle);
             }
             else if (anomalyCtrl != null && anomalyCtrl.ActiveAnomaly != BiomeAnomalyType.None && !anomalyCtrl.IsProtectedByTower && !anomalyCtrl.IsInRepairedSanctuary)
             {
-                GUI.Box(new Rect(lx, ly, rowW, 28f), $"  ▲  {BiomeStoryData.GetAnomalyDisplayName(anomalyCtrl.ActiveAnomaly)} (-{anomalyCtrl.CurrentTotalDps:0.0}/s)", pillDangerStyle);
+                GUI.Box(new Rect(lx, ly, rowW, 32f), $"  ▲  {BiomeStoryData.GetAnomalyDisplayName(anomalyCtrl.ActiveAnomaly)} (-{anomalyCtrl.CurrentTotalDps:0.0}/s)", pillDangerStyle);
             }
 
             // ── TOP-CENTER: Carved Wooden Trail Signpost with Mossy Vine Progress ──
@@ -813,11 +812,11 @@ namespace LittleStorm.Core
                 }
                 if (string.IsNullOrEmpty(masterHint)) masterHint = "★  Tüm Ustalar Kurtarıldı!";
 
-                Rect questRect = new Rect(rx, ry + 78f, dockW, 86f);
+                Rect questRect = new Rect(rx, ry + 78f, dockW, 100f);
                 GUI.Box(questRect, GUIContent.none, panelStyle);
-                GUI.Label(new Rect(questRect.x + 12f, questRect.y + 8f, questRect.width - 24f, 23f), act.ActTitle, accentStyle);
-                GUI.Label(new Rect(questRect.x + 12f, questRect.y + 31f, questRect.width - 24f, 23f), objectiveLine, textStyle);
-                GUI.Label(new Rect(questRect.x + 12f, questRect.y + 54f, questRect.width - 24f, 23f), masterHint, safeStyle);
+                GUI.Label(new Rect(questRect.x + 14f, questRect.y + 10f, questRect.width - 28f, 26f), act.ActTitle, accentStyle);
+                GUI.Label(new Rect(questRect.x + 14f, questRect.y + 38f, questRect.width - 28f, 26f), objectiveLine, textStyle);
+                GUI.Label(new Rect(questRect.x + 14f, questRect.y + 66f, questRect.width - 28f, 26f), masterHint, safeStyle);
             }
 
             if (noticeTimer > 0f && !string.IsNullOrEmpty(noticeMessage))
@@ -826,10 +825,12 @@ namespace LittleStorm.Core
             }
 
             // Bottom-center: Story Banner or Nearby Rescued Master NPC Dialogue (leaves room for thumb controls)
+            float safeBottom = Screen.safeArea.yMin / scale;
             if (story != null && story.StoryBannerTimer > 0f && !string.IsNullOrEmpty(story.ActiveStoryBannerTitle))
             {
-                float w = Mathf.Min(590f, virtW - 300f);
-                GUILayout.BeginArea(new Rect((virtW - w) * 0.5f, virtH - 134f, w, 116f), storyCardStyle);
+                float w = Mathf.Clamp(virtW - 220f, 400f, 600f);
+                float h = 128f;
+                GUILayout.BeginArea(new Rect((virtW - w) * 0.5f, virtH - safeBottom - h - 54f, w, h), storyCardStyle);
                 GUILayout.Label(story.ActiveStoryBannerTitle, titleStyle);
                 GUILayout.Space(4);
                 GUILayout.Label(story.ActiveStoryBannerBody, splashHintStyle);
@@ -838,8 +839,9 @@ namespace LittleStorm.Core
             else if (RescuedMasterNPC.ActiveNearbyMaster != null)
             {
                 MasterNpcSpec m = RescuedMasterNPC.ActiveNearbyMaster.Spec;
-                float w = Mathf.Min(560f, virtW - 300f);
-                GUILayout.BeginArea(new Rect((virtW - w) * 0.5f, virtH - 128f, w, 110f), storyCardStyle);
+                float w = Mathf.Clamp(virtW - 220f, 400f, 580f);
+                float h = 122f;
+                GUILayout.BeginArea(new Rect((virtW - w) * 0.5f, virtH - safeBottom - h - 54f, w, h), storyCardStyle);
                 GUILayout.Label($"{m.Name} — {m.Title}   (Aktif Bonus: {m.BuffLabel})", safeStyle);
                 GUILayout.Space(4);
                 GUILayout.Label($"\"{m.HubDialogue}\"", splashHintStyle);

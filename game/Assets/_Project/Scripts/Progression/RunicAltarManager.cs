@@ -239,16 +239,18 @@ namespace LittleStorm.Progression
 
             EnsureTrackerStyles();
 
-            float scale = Mathf.Clamp(Screen.height / 760f, 0.85f, 2.2f);
+            // Match GameplayHUD exact scale & right-column dock alignment (placed cleanly below Story Quest Tracker)
+            float scale = Mathf.Clamp(Mathf.Min(Screen.width / 1280f, Screen.height / 720f), 0.65f, 2.5f);
             float virtW = Screen.width / scale;
+            float safeRight = (Screen.width - Screen.safeArea.xMax) / scale;
 
             Matrix4x4 prev = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
 
-            float boxW = 280f;
-            float boxH = 82f;
-            float x = virtW - boxW - 14f;
-            float y = 84f;
+            float boxW = 362f; // Exact match to GameplayHUD right dockW (86*4 + 6*3)
+            float boxH = 84f;
+            float x = virtW - safeRight - boxW - 16f;
+            float y = 200f; // Directly below GameplayHUD Story Quest Tracker (14 + 78 + 100 + 8)
 
             GUI.Box(new Rect(x, y, boxW, boxH), GUIContent.none, trackerBoxStyle);
             GUILayout.BeginArea(new Rect(x + 14f, y + 9f, boxW - 28f, boxH - 18f));

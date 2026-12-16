@@ -243,16 +243,18 @@ namespace LittleStorm.World
             Matrix4x4 prevMatrix = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
 
-            float width = Mathf.Min(580f, virtW - 280f);
-            float height = 248f;
-            Rect rect = new Rect((virtW - width) * 0.5f, virtH - height - 22f, width, height);
+            float safeBottom = Screen.safeArea.yMin / scale;
+            float width = Mathf.Clamp(virtW - 120f, 460f, 600f);
+            float height = 306f;
+            float y = Mathf.Max(90f, virtH - safeBottom - height - 58f);
+            Rect rect = new Rect((virtW - width) * 0.5f, y, width, height);
 
             GUILayout.BeginArea(rect, panelStyle);
             GUILayout.Label("🪓  ORMAN DEMİRCİ TEZGÂHI  ⛏", headerStyle);
             GUILayout.Label("Baltanı ve kazmanı güçlendirerek yeni doğa biyomlarını aç", subStyle);
-            GUILayout.Space(10);
+            GUILayout.Space(8);
 
-            float cardW = (width - 52f) * 0.5f;
+            float cardW = (width - 56f) * 0.5f;
             GUILayout.BeginHorizontal();
             DrawUpgradeCard("BALTA", HarvestToolType.Axe, toolUpgrades.AxeLevel, toolUpgrades.AxePower, axeCardStyle, cardW);
             GUILayout.Space(12);
@@ -265,7 +267,7 @@ namespace LittleStorm.World
 
         private void DrawUpgradeCard(string title, HarvestToolType tool, int level, float power, GUIStyle style, float cardW)
         {
-            GUILayout.BeginVertical(style, GUILayout.Width(cardW), GUILayout.Height(168f));
+            GUILayout.BeginVertical(style, GUILayout.Width(cardW), GUILayout.Height(196f));
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(title, labelStyle);

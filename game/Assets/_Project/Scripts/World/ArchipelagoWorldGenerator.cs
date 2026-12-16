@@ -790,11 +790,19 @@ namespace LittleStorm.World
             {
                 SpawnBiome3SakuraFlowers(root.transform, origin + localCentroid, worldCorners, orderIndex, planned.Coord, blockedSpots);
             }
-            // Biome 13 (Lavanta Yaylası): rich scattered 3D purple lavender flower bushes & golden meadow tufts across every parcel!
+            // Biome 13 (Zümrüt Bambu Vadisi): jade ponds, fireflies, Zen lanterns, stepping paths & drifting leaves!
             if (biomeIndex == 12)
             {
                 SpawnBiome13LavenderBushes(root.transform, origin + localCentroid, worldCorners, orderIndex, planned.Coord, blockedSpots);
             }
+            // Biome 14 (Çark Vadisi): giant embedded rotating bronze gears & copper steam vents!
+            if (biomeIndex == 13)
+            {
+                SpawnBiome14SteamAndGears(root.transform, origin + localCentroid, worldCorners, orderIndex, planned.Coord, blockedSpots);
+            }
+
+            // Interactive Biome Mini-Mechanics (Bounce Mushrooms, Turbo Speed Pads, Paired Warp Crystals, Tactical Geysers)
+            SpawnBiomeParcelMechanic(root.transform, origin + localCentroid, worldCorners, biome, parcelIndexInBiome, blockedSpots);
 
             // Populate outer parcels of Biome >= 1 with progressively tougher biome enemies
             if (biomeIndex >= 1 && parcelIndexInBiome >= 2 && parcelIndexInBiome < ParcelsPerBiome - 1)
@@ -1814,8 +1822,13 @@ namespace LittleStorm.World
             }
             else if (biome.Index == 12)
             {
-                // Biome 13 (Lavanta Yaylası): Blender-sculpted Mediterranean Cypress & Olive Trees
+                // Biome 13 (Zümrüt Bambu Vadisi): Blender-sculpted Authentic Multi-Stalk Bamboo Groves
                 BuildBiome13CypressTree(visual, pos);
+            }
+            else if (biome.Index == 13)
+            {
+                // Biome 14 (Çark Vadisi): Blender-sculpted Clockwork Brass Gear Trees with spinning cogwheel!
+                BuildBiome14GearTree(visual, pos);
             }
             else
             {
@@ -3832,101 +3845,492 @@ namespace LittleStorm.World
 
         private void BuildBiome13CypressTree(Transform visual, Vector3 worldPos)
         {
-            EnsureBiome13LavenderMaterials();
             int seed = Mathf.Abs(Mathf.RoundToInt(worldPos.x * 37f + worldPos.z * 67f));
             int variant = seed % 3;
 
-            var treePrefab = UnityEngine.Resources.Load<GameObject>($"Biome13_CypressTree_{variant}");
+            var treePrefab = UnityEngine.Resources.Load<GameObject>($"Biome13_BambooTree_{variant}");
             if (treePrefab != null)
             {
                 var obj = Instantiate(treePrefab, visual);
-                obj.name = $"CypressTree_{variant}";
+                obj.name = $"BambooTree_{variant}";
                 obj.transform.localPosition = Vector3.zero;
                 obj.transform.localRotation = Quaternion.identity;
-                obj.transform.localScale = Vector3.one * 1.04f;
+                obj.transform.localScale = Vector3.one * 1.06f;
                 foreach (var c in obj.GetComponentsInChildren<Collider>(true)) Destroy(c);
                 foreach (var mr in obj.GetComponentsInChildren<MeshRenderer>(true))
                 {
-                    string n = mr.gameObject.name;
-                    if (n.Contains("Trunk")) mr.sharedMaterial = b13BarkMat;
-                    else if (n.Contains("Foliage")) mr.sharedMaterial = b13CypressFolMat;
-                    else if (n.Contains("Lavender")) mr.sharedMaterial = b13LavenderMat;
                     mr.shadowCastingMode = ShadowCastingMode.On;
                     mr.receiveShadows = true;
                 }
                 return;
             }
 
-            CreatePart(PrimitiveType.Cylinder, "CypressTrunk", visual, new Vector3(0f, 0.9f, 0f), new Vector3(0.32f, 0.9f, 0.32f), Vector3.zero, b13BarkMat);
-            CreateFacetedPart("CypressCrown", visual, new Vector3(0f, 2.8f, 0f), new Vector3(1.5f, 3.2f, 1.5f), Vector3.zero, b13CypressFolMat);
+            EnsureBiome13LavenderMaterials();
+            CreatePart(PrimitiveType.Cylinder, "BambooFallback", visual, new Vector3(0f, 1.8f, 0f), new Vector3(0.42f, 1.8f, 0.42f), Vector3.zero, b13CypressFolMat);
         }
 
         private void BuildBiome13LimestoneRock(Transform visual, Vector3 worldPos)
         {
-            EnsureBiome13LavenderMaterials();
             int seed = Mathf.Abs(Mathf.RoundToInt(worldPos.x * 29f + worldPos.z * 53f));
             int variant = seed % 3;
 
-            var rockPrefab = UnityEngine.Resources.Load<GameObject>($"Biome13_LimestoneRock_{variant}");
+            var rockPrefab = UnityEngine.Resources.Load<GameObject>($"Biome13_MountainRock_{variant}");
             if (rockPrefab != null)
             {
                 var obj = Instantiate(rockPrefab, visual);
-                obj.name = $"LimestoneRock_{variant}";
+                obj.name = $"MountainRock_{variant}";
+                obj.transform.localPosition = Vector3.zero;
+                obj.transform.localRotation = Quaternion.identity;
+                obj.transform.localScale = Vector3.one * 1.08f;
+                foreach (var c in obj.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                foreach (var mr in obj.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    mr.shadowCastingMode = ShadowCastingMode.On;
+                    mr.receiveShadows = true;
+                }
+                return;
+            }
+
+            EnsureBiome13LavenderMaterials();
+            CreateFacetedPart("MountainRockFallback", visual, new Vector3(0f, 0.45f, 0f), new Vector3(1.5f, 0.9f, 1.4f), Vector3.zero, b13LimestoneMat);
+        }
+
+        private Material b13JadeWaterMat;
+        private Material b13RiverPebbleMat;
+        private Material b13FireflyMat;
+        private Material b13LeafParticleMat;
+
+        private void SpawnBiome13LavenderBushes(Transform parent, Vector3 centroid, Vector3[] worldCorners, int orderIndex, Vector2Int coord, List<(Vector3 pos, float clearance)> blockedSpots)
+        {
+            // Biome 13 (Zümrüt Bambu Vadisi): jade water ponds + pond fireflies + night-lit Zen stone lanterns + drifting bamboo leaves!
+            var rng = new System.Random(13500 + orderIndex * 71 + coord.x * 29 + coord.y * 47);
+            float surfaceY = centroid.y + TopHeight * 0.5f;
+
+            if (b13JadeWaterMat == null)
+            {
+                Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                b13JadeWaterMat = new Material(sh);
+                b13JadeWaterMat.SetColor("_BaseColor", new Color(0.14f, 0.72f, 0.58f, 0.88f));
+                if (b13JadeWaterMat.HasProperty("_Smoothness")) b13JadeWaterMat.SetFloat("_Smoothness", 0.92f);
+                if (b13JadeWaterMat.HasProperty("_EmissionColor"))
+                {
+                    b13JadeWaterMat.EnableKeyword("_EMISSION");
+                    b13JadeWaterMat.SetColor("_EmissionColor", new Color(0.06f, 0.28f, 0.22f));
+                }
+            }
+            if (b13RiverPebbleMat == null)
+            {
+                b13RiverPebbleMat = new Material(cliffMat != null ? cliffMat : stoneTemplateMat);
+                if (b13RiverPebbleMat.HasProperty("_BaseColor")) b13RiverPebbleMat.SetColor("_BaseColor", new Color(0.42f, 0.46f, 0.48f));
+            }
+            if (b13FireflyMat == null)
+            {
+                Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+                b13FireflyMat = new Material(unlit);
+                if (b13FireflyMat.HasProperty("_BaseColor")) b13FireflyMat.SetColor("_BaseColor", new Color(0.84f, 1.00f, 0.36f, 1f));
+                if (b13FireflyMat.HasProperty("_Color")) b13FireflyMat.SetColor("_Color", new Color(0.84f, 1.00f, 0.36f, 1f));
+            }
+            if (b13LeafParticleMat == null)
+            {
+                Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+                b13LeafParticleMat = new Material(unlit);
+                if (b13LeafParticleMat.HasProperty("_BaseColor")) b13LeafParticleMat.SetColor("_BaseColor", new Color(0.26f, 0.74f, 0.28f, 1f));
+                if (b13LeafParticleMat.HasProperty("_Color")) b13LeafParticleMat.SetColor("_Color", new Color(0.26f, 0.74f, 0.28f, 1f));
+            }
+
+            // 1. Emerald Jade Water Pond + River Pebbles + Hovering Golden-Green Fireflies (on alternating parcels)
+            if (orderIndex % 2 == 0 && TryPickClusteredSpot(centroid, centroid, worldCorners, HexRadius * 0.56f, 2.2f, 3.2f, rng, blockedSpots, surfaceY, out Vector3 pondPos))
+            {
+                blockedSpots.Add((pondPos, 3.1f));
+                var pondRoot = new GameObject("BambooJadePond").transform;
+                pondRoot.SetParent(parent, true);
+                pondRoot.position = new Vector3(pondPos.x, surfaceY + 0.03f, pondPos.z);
+
+                float rx = 2.4f + (float)rng.NextDouble() * 0.9f;
+                float rz = 1.9f + (float)rng.NextDouble() * 0.8f;
+
+                var water = CreatePart(PrimitiveType.Cylinder, "JadeWaterSurface", pondRoot, Vector3.zero, new Vector3(rx, 0.025f, rz), new Vector3(0f, (float)rng.NextDouble() * 360f, 0f), b13JadeWaterMat);
+                if (water.TryGetComponent<Collider>(out var wc)) Destroy(wc);
+                if (water.TryGetComponent<Renderer>(out var wr)) wr.shadowCastingMode = ShadowCastingMode.Off;
+
+                int pebbleCount = 9;
+                for (int p = 0; p < pebbleCount; p++)
+                {
+                    float ang = (p / (float)pebbleCount) * Mathf.PI * 2f + (float)rng.NextDouble() * 0.4f;
+                    float distFactor = p < 6 ? (0.44f + (float)rng.NextDouble() * 0.12f) : (float)rng.NextDouble() * 0.28f;
+                    float px = Mathf.Cos(ang) * rx * distFactor;
+                    float pz = Mathf.Sin(ang) * rz * distFactor;
+                    float ps = 0.28f + (float)rng.NextDouble() * 0.34f;
+                    var peb = CreatePart(PrimitiveType.Sphere, $"RiverPebble_{p}", pondRoot, new Vector3(px, ps * 0.20f, pz), new Vector3(ps * 1.3f, ps * 0.52f, ps), new Vector3(0f, (float)rng.NextDouble() * 360f, 0f), b13RiverPebbleMat);
+                    if (peb.TryGetComponent<Collider>(out var pc)) Destroy(pc);
+                }
+
+                // Glowing golden-green fireflies hovering lazily above the jade pond
+                var ffGo = new GameObject("PondFireflies");
+                ffGo.transform.SetParent(pondRoot, false);
+                ffGo.transform.localPosition = new Vector3(0f, 0.55f, 0f);
+                var ffPs = ffGo.AddComponent<ParticleSystem>();
+                ffPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                var ffMain = ffPs.main;
+                ffMain.duration = 3.0f;
+                ffMain.loop = true;
+                ffMain.startLifetime = new ParticleSystem.MinMaxCurve(2.4f, 4.2f);
+                ffMain.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.38f);
+                ffMain.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.14f);
+                ffMain.maxParticles = 14;
+                var ffEmit = ffPs.emission;
+                ffEmit.rateOverTime = 4f;
+                var ffShape = ffPs.shape;
+                ffShape.shapeType = ParticleSystemShapeType.Circle;
+                ffShape.radius = rx * 0.55f;
+                ffShape.rotation = new Vector3(-90f, 0f, 0f);
+                var ffNoise = ffPs.noise;
+                ffNoise.enabled = true;
+                ffNoise.strength = 0.45f;
+                ffNoise.frequency = 0.6f;
+                var ffRend = ffGo.GetComponent<ParticleSystemRenderer>();
+                if (ffRend != null)
+                {
+                    ffRend.sharedMaterial = b13FireflyMat;
+                    ffRend.shadowCastingMode = ShadowCastingMode.Off;
+                    ffRend.receiveShadows = false;
+                }
+                ffPs.Play();
+            }
+
+            // 2. Carved Mossy Zen Stone Lantern (Toro) — unlit during day, warm amber glow at night!
+            var lanternPrefab = UnityEngine.Resources.Load<GameObject>("Biome13_ZenLantern");
+            if (lanternPrefab != null && TryPickClusteredSpot(centroid, centroid, worldCorners, HexRadius * 0.64f, 1.8f, 2.0f, rng, blockedSpots, surfaceY, out Vector3 lPos))
+            {
+                blockedSpots.Add((lPos, 1.8f));
+                var lObj = Instantiate(lanternPrefab, parent);
+                lObj.name = "ZenStoneLantern";
+                lObj.transform.position = new Vector3(lPos.x, surfaceY - 0.04f, lPos.z);
+                lObj.transform.rotation = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f);
+                lObj.transform.localScale = Vector3.one * 0.92f;
+                foreach (var c in lObj.GetComponentsInChildren<Collider>(true)) Destroy(c);
+
+                Material lMat = null;
+                foreach (var mr in lObj.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    var matsArr = mr.materials;
+                    for (int m = 0; m < matsArr.Length; m++)
+                    {
+                        if (matsArr[m] != null && matsArr[m].name.Contains("Lantern_Glass"))
+                        {
+                            if (matsArr[m].HasProperty("_EmissionColor")) matsArr[m].EnableKeyword("_EMISSION");
+                            lMat = matsArr[m];
+                        }
+                    }
+                    mr.materials = matsArr;
+                }
+
+                var lLightGo = new GameObject("ZenLanternLight");
+                lLightGo.transform.SetParent(lObj.transform, false);
+                lLightGo.transform.localPosition = new Vector3(0f, 1.55f, 0f);
+                var pt = lLightGo.AddComponent<Light>();
+                pt.type = LightType.Point;
+                pt.range = 9.5f;
+                pt.shadows = LightShadows.None;
+
+                var ctrl = lObj.AddComponent<BridgeNightLantern>();
+                ctrl.Configure(lMat, pt, new Color(1.00f, 0.82f, 0.40f), maxIntensity: 2.6f);
+            }
+
+            // 3. Curved Mossy Zen Stepping-Stone Pathway winding naturally across the parcel
+            var pathRoot = new GameObject("ZenSteppingPath").transform;
+            pathRoot.SetParent(parent, true);
+            float pathAngle = (float)rng.NextDouble() * Mathf.PI * 2f;
+            Vector3 pDir = new Vector3(Mathf.Cos(pathAngle), 0f, Mathf.Sin(pathAngle));
+            Vector3 pPerp = new Vector3(-pDir.z, 0f, pDir.x);
+            int stoneCount = 8;
+            for (int s = 0; s < stoneCount; s++)
+            {
+                float t = (s / (float)(stoneCount - 1)) * 2f - 1f; // -1..+1
+                float curveOff = Mathf.Sin(t * Mathf.PI) * 1.35f;
+                Vector3 sp = centroid + pDir * (t * (HexRadius * 0.56f)) + pPerp * curveOff;
+                sp.y = surfaceY + 0.03f;
+                if (ComputeMinEdgeDistance(sp, worldCorners) < 1.2f) continue;
+
+                float sw = 0.85f + (float)rng.NextDouble() * 0.35f;
+                float sl = 0.62f + (float)rng.NextDouble() * 0.26f;
+                var stepGo = CreatePart(
+                    PrimitiveType.Cylinder,
+                    $"ZenStepStone_{s}",
+                    pathRoot,
+                    sp,
+                    new Vector3(sw, 0.035f, sl),
+                    new Vector3(0f, pathAngle * Mathf.Rad2Deg + (float)rng.NextDouble() * 34f - 17f, 0f),
+                    b13RiverPebbleMat);
+                if (stepGo.TryGetComponent<Collider>(out var sc)) Destroy(sc);
+                if (stepGo.TryGetComponent<Renderer>(out var sr)) sr.shadowCastingMode = ShadowCastingMode.Off;
+            }
+
+            // 4. Gentle Drifting Bamboo Leaves in the Breeze
+            var leafGo = new GameObject("DriftingBambooLeaves");
+            leafGo.transform.SetParent(parent, true);
+            leafGo.transform.position = new Vector3(centroid.x, surfaceY + 4.8f, centroid.z);
+            var lPs = leafGo.AddComponent<ParticleSystem>();
+            lPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var lMain = lPs.main;
+            lMain.duration = 4.0f;
+            lMain.loop = true;
+            lMain.startLifetime = new ParticleSystem.MinMaxCurve(3.6f, 5.4f);
+            lMain.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.55f);
+            lMain.gravityModifier = 0.08f;
+            lMain.startSize = new ParticleSystem.MinMaxCurve(0.11f, 0.19f);
+            lMain.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            lMain.maxParticles = 14;
+            var lEmit = lPs.emission;
+            lEmit.rateOverTime = 3.2f;
+            var lShape = lPs.shape;
+            lShape.shapeType = ParticleSystemShapeType.Circle;
+            lShape.radius = HexRadius * 0.65f;
+            lShape.rotation = new Vector3(90f, 0f, 0f);
+            var lNoise = lPs.noise;
+            lNoise.enabled = true;
+            lNoise.strength = 0.65f;
+            lNoise.frequency = 0.35f;
+            var lRend = leafGo.GetComponent<ParticleSystemRenderer>();
+            if (lRend != null)
+            {
+                lRend.sharedMaterial = b13LeafParticleMat;
+                lRend.shadowCastingMode = ShadowCastingMode.Off;
+                lRend.receiveShadows = false;
+            }
+            lPs.Play();
+        }
+
+        private Material b14SteamMat;
+
+        private void BuildBiome14GearTree(Transform visual, Vector3 worldPos)
+        {
+            int seed = Mathf.Abs(Mathf.RoundToInt(worldPos.x * 41f + worldPos.z * 73f));
+            int variant = seed % 3;
+
+            var treePrefab = UnityEngine.Resources.Load<GameObject>($"Biome14_GearTree_{variant}");
+            if (treePrefab != null)
+            {
+                var obj = Instantiate(treePrefab, visual);
+                obj.name = $"ClockworkGearTree_{variant}";
                 obj.transform.localPosition = Vector3.zero;
                 obj.transform.localRotation = Quaternion.identity;
                 obj.transform.localScale = Vector3.one * 1.05f;
                 foreach (var c in obj.GetComponentsInChildren<Collider>(true)) Destroy(c);
                 foreach (var mr in obj.GetComponentsInChildren<MeshRenderer>(true))
                 {
-                    string n = mr.gameObject.name;
-                    if (n.Contains("Stone")) mr.sharedMaterial = b13LimestoneMat;
-                    else if (n.Contains("Lavender")) mr.sharedMaterial = b13LavenderMat;
-                    else if (n.Contains("Gold")) mr.sharedMaterial = b13GoldFlowerMat;
+                    mr.shadowCastingMode = ShadowCastingMode.On;
+                    mr.receiveShadows = true;
+                }
+
+                // Mount a real slowly-spinning golden brass cogwheel floating just above the crown!
+                var cogPrefab = UnityEngine.Resources.Load<GameObject>("Biome14_Cogwheel");
+                if (cogPrefab != null)
+                {
+                    var cog = Instantiate(cogPrefab, obj.transform);
+                    cog.name = "SpinningCrownCog";
+                    cog.transform.localPosition = new Vector3(0f, 3.85f + variant * 0.25f, 0f);
+                    cog.transform.localRotation = Quaternion.Euler(14f, 0f, -10f);
+                    cog.transform.localScale = Vector3.one * 0.92f;
+                    foreach (var c in cog.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                    var spin = cog.AddComponent<ClockworkSpin>();
+                    spin.Axis = Vector3.up;
+                    spin.DegreesPerSecond = (variant % 2 == 0 ? 26f : -24f);
+                }
+                return;
+            }
+
+            CreatePart(PrimitiveType.Cylinder, "GearTreeFallback", visual, new Vector3(0f, 1.5f, 0f), new Vector3(0.35f, 1.5f, 0.35f), Vector3.zero, brassMat);
+        }
+
+        private void BuildBiome14CopperRock(Transform visual, Vector3 worldPos)
+        {
+            int seed = Mathf.Abs(Mathf.RoundToInt(worldPos.x * 31f + worldPos.z * 59f));
+            int variant = seed % 3;
+
+            var rockPrefab = UnityEngine.Resources.Load<GameObject>($"Biome14_CopperRock_{variant}");
+            if (rockPrefab != null)
+            {
+                var obj = Instantiate(rockPrefab, visual);
+                obj.name = $"CopperGearRock_{variant}";
+                obj.transform.localPosition = Vector3.zero;
+                obj.transform.localRotation = Quaternion.identity;
+                obj.transform.localScale = Vector3.one * 1.06f;
+                foreach (var c in obj.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                foreach (var mr in obj.GetComponentsInChildren<MeshRenderer>(true))
+                {
                     mr.shadowCastingMode = ShadowCastingMode.On;
                     mr.receiveShadows = true;
                 }
                 return;
             }
 
-            CreateFacetedPart("LimestoneFallback", visual, new Vector3(0f, 0.45f, 0f), new Vector3(1.5f, 0.9f, 1.4f), Vector3.zero, b13LimestoneMat);
+            CreateFacetedPart("CopperRockFallback", visual, new Vector3(0f, 0.45f, 0f), new Vector3(1.5f, 0.9f, 1.4f), Vector3.zero, brassMat);
         }
 
-        private void SpawnBiome13LavenderBushes(Transform parent, Vector3 centroid, Vector3[] worldCorners, int orderIndex, Vector2Int coord, List<(Vector3 pos, float clearance)> blockedSpots)
+        private void SpawnBiome14SteamAndGears(Transform parent, Vector3 centroid, Vector3[] worldCorners, int orderIndex, Vector2Int coord, List<(Vector3 pos, float clearance)> blockedSpots)
         {
-            EnsureBiome13LavenderMaterials();
-            var rng = new System.Random(13500 + orderIndex * 71 + coord.x * 29 + coord.y * 47);
+            var rng = new System.Random(14500 + orderIndex * 67 + coord.x * 31 + coord.y * 53);
             float surfaceY = centroid.y + TopHeight * 0.5f;
 
-            var bedsRoot = new GameObject("LavenderMeadowBeds").transform;
-            bedsRoot.SetParent(parent, false);
-
-            int clusterCount = 12;
-            for (int i = 0; i < clusterCount; i++)
+            if (b14SteamMat == null)
             {
-                if (!TryPickClusteredSpot(centroid, centroid, worldCorners, HexRadius * 0.80f, 0.7f, 0.6f, rng, blockedSpots, surfaceY, out Vector3 bPos))
-                    continue;
+                Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+                b14SteamMat = new Material(unlit);
+                if (b14SteamMat.HasProperty("_BaseColor")) b14SteamMat.SetColor("_BaseColor", new Color(0.92f, 0.94f, 0.96f, 0.55f));
+                if (b14SteamMat.HasProperty("_Color")) b14SteamMat.SetColor("_Color", new Color(0.92f, 0.94f, 0.96f, 0.55f));
+            }
 
-                bool isGold = (i % 4 == 3);
-                Material mat = isGold ? b13GoldFlowerMat : b13LavenderMat;
-                int stalks = 3 + rng.Next(3);
-                for (int s = 0; s < stalks; s++)
+            // 1. Giant slow-turning bronze cogwheels embedded flush in the parcel floor!
+            var cogPrefab = UnityEngine.Resources.Load<GameObject>("Biome14_Cogwheel");
+            if (cogPrefab != null && TryPickClusteredSpot(centroid, centroid, worldCorners, HexRadius * 0.55f, 2.0f, 2.6f, rng, blockedSpots, surfaceY, out Vector3 gPos))
+            {
+                var gObj = Instantiate(cogPrefab, parent);
+                gObj.name = "GroundEmbeddedGear";
+                gObj.transform.position = new Vector3(gPos.x, surfaceY + 0.04f, gPos.z);
+                gObj.transform.rotation = Quaternion.identity;
+                gObj.transform.localScale = new Vector3(2.2f, 0.45f, 2.2f);
+                foreach (var c in gObj.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                var spin = gObj.AddComponent<ClockworkSpin>();
+                spin.Axis = Vector3.up;
+                spin.DegreesPerSecond = (orderIndex % 2 == 0 ? 14f : -14f);
+            }
+
+            // 2. Copper grate steam vent emitting gentle rising white steam puffs
+            if (TryPickClusteredSpot(centroid, centroid, worldCorners, HexRadius * 0.62f, 1.8f, 1.8f, rng, blockedSpots, surfaceY, out Vector3 sPos))
+            {
+                var ventRoot = new GameObject("CopperSteamVent").transform;
+                ventRoot.SetParent(parent, true);
+                ventRoot.position = new Vector3(sPos.x, surfaceY + 0.05f, sPos.z);
+                var ring = CreatePart(PrimitiveType.Cylinder, "VentGrate", ventRoot, Vector3.zero, new Vector3(1.05f, 0.06f, 1.05f), Vector3.zero, brassMat != null ? brassMat : cliffMat);
+                if (ring.TryGetComponent<Collider>(out var rc)) Destroy(rc);
+
+                var psGo = new GameObject("SteamPuffs");
+                psGo.transform.SetParent(ventRoot, false);
+                psGo.transform.localPosition = new Vector3(0f, 0.12f, 0f);
+                var ps = psGo.AddComponent<ParticleSystem>();
+                ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                var main = ps.main;
+                main.duration = 2.5f;
+                main.loop = true;
+                main.startLifetime = new ParticleSystem.MinMaxCurve(1.4f, 2.4f);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(0.85f, 1.45f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.24f, 0.48f);
+                main.maxParticles = 14;
+                var emit = ps.emission;
+                emit.rateOverTime = 5f;
+                var shape = ps.shape;
+                shape.shapeType = ParticleSystemShapeType.Cone;
+                shape.angle = 14f;
+                shape.radius = 0.25f;
+                shape.rotation = new Vector3(-90f, 0f, 0f);
+                var psRend = psGo.GetComponent<ParticleSystemRenderer>();
+                if (psRend != null)
                 {
-                    float ang = (float)rng.NextDouble() * Mathf.PI * 2f;
-                    float rad = (float)rng.NextDouble() * 0.42f;
-                    float h = isGold ? (0.24f + (float)rng.NextDouble() * 0.14f) : (0.38f + (float)rng.NextDouble() * 0.24f);
-                    float w = isGold ? 0.22f : 0.16f;
-                    var tuft = CreatePart(
-                        PrimitiveType.Capsule,
-                        $"LavenderTuft_{i}_{s}",
-                        bedsRoot,
-                        new Vector3(bPos.x + Mathf.Cos(ang) * rad, surfaceY + h * 0.42f, bPos.z + Mathf.Sin(ang) * rad),
-                        new Vector3(w, h * 0.5f, w),
-                        new Vector3((float)rng.NextDouble() * 14f - 7f, (float)rng.NextDouble() * 360f, (float)rng.NextDouble() * 14f - 7f),
-                        mat);
-                    if (tuft.TryGetComponent<Collider>(out var tc)) Destroy(tc);
-                    if (tuft.TryGetComponent<Renderer>(out var tr)) tr.shadowCastingMode = ShadowCastingMode.Off;
+                    psRend.sharedMaterial = b14SteamMat;
+                    psRend.shadowCastingMode = ShadowCastingMode.Off;
+                    psRend.receiveShadows = false;
+                }
+                ps.Play();
+            }
+        }
+
+        private void SpawnBiomeParcelMechanic(
+            Transform parent,
+            Vector3 centroid,
+            Vector3[] worldCorners,
+            BiomeSpec biome,
+            int parcelInBiome,
+            List<(Vector3 pos, float clearance)> blockedSpots)
+        {
+            // Determine mechanic type for this biome
+            BiomeMechanicType mType = (biome.Index % 14) switch
+            {
+                0 or 5 or 6 or 10 => BiomeMechanicType.BouncePad,
+                1 or 2 or 4 or 12 or 13 => BiomeMechanicType.SpeedPad,
+                3 or 11 => BiomeMechanicType.WarpCrystal,
+                _ => BiomeMechanicType.Geyser // 7 (Desert), 8 (Acid), 9 (Lava)
+            };
+
+            // Place on curated non-entry parcels so every biome feels lively & interactive without clutter
+            bool shouldSpawn = mType == BiomeMechanicType.WarpCrystal
+                ? (parcelInBiome == 1 || parcelInBiome == 5)
+                : (parcelInBiome == 1 || parcelInBiome == 4 || parcelInBiome == 6);
+            if (!shouldSpawn) return;
+
+            var rng = new System.Random(19000 + biome.Index * 97 + parcelInBiome * 31 + worldSeed);
+            float surfaceY = centroid.y + TopHeight * 0.5f;
+            if (!TryPickClusteredSpot(centroid, centroid, worldCorners, HexRadius * 0.52f, 2.0f, 2.2f, rng, blockedSpots, surfaceY, out Vector3 mPos))
+                return;
+
+            blockedSpots.Add((mPos, 2.0f));
+            var go = new GameObject($"BiomeMechanic_{mType}_B{biome.Index + 1}_P{parcelInBiome}");
+            go.transform.SetParent(parent, true);
+            go.transform.position = new Vector3(mPos.x, surfaceY, mPos.z);
+
+            Color accentCol = mType switch
+            {
+                BiomeMechanicType.BouncePad => biome.Index == 5 ? new Color(0.36f, 0.96f, 0.62f) : new Color(0.96f, 0.28f, 0.36f),
+                BiomeMechanicType.SpeedPad => biome.Index == 4 ? new Color(0.36f, 0.90f, 1.00f) : new Color(1.00f, 0.80f, 0.22f),
+                BiomeMechanicType.WarpCrystal => biome.Index == 11 ? new Color(0.28f, 0.96f, 0.88f) : new Color(0.76f, 0.38f, 1.00f),
+                _ => biome.Index == 8 ? new Color(0.52f, 1.00f, 0.16f) : new Color(1.00f, 0.42f, 0.08f)
+            };
+
+            Material glowMat = new Material(towerGlowMat != null ? towerGlowMat : stoneTemplateMat);
+            if (glowMat.HasProperty("_BaseColor")) glowMat.SetColor("_BaseColor", accentCol);
+            if (glowMat.HasProperty("_EmissionColor"))
+            {
+                glowMat.EnableKeyword("_EMISSION");
+                glowMat.SetColor("_EmissionColor", accentCol * 1.45f);
+            }
+
+            Transform animPart = null;
+            GameObject plumeObj = null;
+
+            switch (mType)
+            {
+                case BiomeMechanicType.BouncePad: // Plump Springy Giant Mushroom
+                {
+                    var stalk = CreatePart(PrimitiveType.Cylinder, "MushroomStalk", go.transform, new Vector3(0f, 0.34f, 0f), new Vector3(0.52f, 0.34f, 0.52f), Vector3.zero, stoneTemplateMat);
+                    if (stalk.TryGetComponent<Collider>(out var sc)) Destroy(sc);
+                    var cap = CreatePart(PrimitiveType.Sphere, "BounceCap", go.transform, new Vector3(0f, 0.72f, 0f), new Vector3(1.85f, 0.62f, 1.85f), Vector3.zero, glowMat);
+                    if (cap.TryGetComponent<Collider>(out var cc)) Destroy(cc);
+                    animPart = cap.transform;
+                    break;
+                }
+                case BiomeMechanicType.SpeedPad: // Glowing Turbo Pad (or Spinning Brass Gear in Biome 14!)
+                {
+                    var baseRing = CreatePart(PrimitiveType.Cylinder, "SpeedRing", go.transform, new Vector3(0f, 0.05f, 0f), new Vector3(2.2f, 0.04f, 2.2f), Vector3.zero, cliffMat);
+                    if (baseRing.TryGetComponent<Collider>(out var bc)) Destroy(bc);
+                    var padDisc = CreatePart(PrimitiveType.Cylinder, "SpeedCore", go.transform, new Vector3(0f, 0.09f, 0f), new Vector3(1.65f, 0.04f, 1.65f), Vector3.zero, glowMat);
+                    if (padDisc.TryGetComponent<Collider>(out var pc)) Destroy(pc);
+                    animPart = padDisc.transform;
+                    break;
+                }
+                case BiomeMechanicType.WarpCrystal: // Floating Paired Warp Crystal Pedestal
+                {
+                    EnsureRunicAltarMeshes();
+                    CreateCustomMeshPart("WarpPedestal", go.transform, sharedAltarOctaDaisMesh, new Vector3(0f, 0.16f, 0f), new Vector3(1.25f, 0.32f, 1.25f), Vector3.zero, cliffMat);
+                    var cry = CreateCustomMeshPart("WarpCrystal", go.transform, sharedAltarCrystalMesh, new Vector3(0f, 1.45f, 0f), new Vector3(0.95f, 1.15f, 0.95f), Vector3.zero, glowMat);
+                    animPart = cry.transform;
+                    break;
+                }
+                case BiomeMechanicType.Geyser: // Rhythmic Erupting Thermal / Acid / Lava Geyser
+                {
+                    var rim = CreatePart(PrimitiveType.Cylinder, "GeyserRim", go.transform, new Vector3(0f, 0.14f, 0f), new Vector3(1.75f, 0.14f, 1.75f), Vector3.zero, cliffMat);
+                    if (rim.TryGetComponent<Collider>(out var rc)) Destroy(rc);
+                    var pool = CreatePart(PrimitiveType.Cylinder, "GeyserCore", go.transform, new Vector3(0f, 0.22f, 0f), new Vector3(1.25f, 0.06f, 1.25f), Vector3.zero, glowMat);
+                    if (pool.TryGetComponent<Collider>(out var pc)) Destroy(pc);
+                    plumeObj = CreatePart(PrimitiveType.Cylinder, "GeyserPlume", go.transform, new Vector3(0f, 1.45f, 0f), new Vector3(1.1f, 2.4f, 1.1f), Vector3.zero, glowMat);
+                    if (plumeObj.TryGetComponent<Collider>(out var plc)) Destroy(plc);
+                    if (plumeObj.TryGetComponent<Renderer>(out var plr)) plr.shadowCastingMode = ShadowCastingMode.Off;
+                    animPart = pool.transform;
+                    break;
                 }
             }
+
+            var mech = go.AddComponent<BiomeInteractiveMechanic>();
+            mech.Configure(mType, biome.Index, animPart, glowMat, accentCol, plumeObj);
         }
 
         private void SpawnBiome13Windmill(Transform parent, Vector3 centroid, Vector3[] worldCorners, List<(Vector3 pos, float clearance)> blockedSpots)
@@ -4455,10 +4859,18 @@ namespace LittleStorm.World
             }
             if (biome.Index == 12)
             {
-                // Biome 13 (Lavanta Yaylası): Blender-sculpted sunlit Provencal limestone boulders with lavender sprigs
+                // Biome 13 (Zümrüt Bambu Vadisi): Blender-sculpted jagged gray mountain boulders
                 BuildBiome13LimestoneRock(visual, pos);
                 var b13Node = root.AddComponent<ResourceNode>();
                 b13Node.ConfigureDynamic(biome.StoneId, biome.StoneName, HarvestToolType.Pickaxe, biome.StoneColor, biome.RequiredToolLevel, biome.NodeDurability, 1, 2, biome.StoneRespawnSeconds, visual);
+                return;
+            }
+            if (biome.Index == 13)
+            {
+                // Biome 14 (Çark Vadisi): Blender-sculpted oxidized copper & embedded brass gear boulders
+                BuildBiome14CopperRock(visual, pos);
+                var b14Node = root.AddComponent<ResourceNode>();
+                b14Node.ConfigureDynamic(biome.StoneId, biome.StoneName, HarvestToolType.Pickaxe, biome.StoneColor, biome.RequiredToolLevel, biome.NodeDurability, 1, 2, biome.StoneRespawnSeconds, visual);
                 return;
             }
 
@@ -5671,6 +6083,206 @@ namespace LittleStorm.World
             return true;
         }
 
+        private static Mesh sharedAltarOctaDaisMesh;
+        private static Mesh sharedAltarObeliskMesh;
+        private static Mesh sharedAltarCrystalMesh;
+        private static Mesh sharedAltarHaloRingMesh;
+        private static Mesh sharedAltarGroundRingMesh;
+
+        private static GameObject CreateCustomMeshPart(
+            string name,
+            Transform parent,
+            Mesh mesh,
+            Vector3 localPos,
+            Vector3 localScale,
+            Vector3 localEuler,
+            Material mat,
+            bool addBoxCollider = false)
+        {
+            var obj = new GameObject(name);
+            obj.transform.SetParent(parent, false);
+            obj.transform.localPosition = localPos;
+            obj.transform.localRotation = Quaternion.Euler(localEuler);
+            obj.transform.localScale = localScale;
+            obj.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = obj.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = mat;
+            if (addBoxCollider)
+            {
+                obj.AddComponent<BoxCollider>();
+            }
+            return obj;
+        }
+
+        private static void EnsureRunicAltarMeshes()
+        {
+            if (sharedAltarOctaDaisMesh == null)
+                sharedAltarOctaDaisMesh = BuildBeveledPrismMesh(8, 1.0f, 0.88f, 1.0f);
+            if (sharedAltarObeliskMesh == null)
+                sharedAltarObeliskMesh = BuildTaperedObeliskMesh();
+            if (sharedAltarCrystalMesh == null)
+                sharedAltarCrystalMesh = BuildFacetedCrystalMesh();
+            if (sharedAltarHaloRingMesh == null)
+                sharedAltarHaloRingMesh = BuildTorusRingMesh(24, 6, 0.85f, 0.045f);
+            if (sharedAltarGroundRingMesh == null)
+                sharedAltarGroundRingMesh = BuildTorusRingMesh(32, 6, 2.85f, 0.07f);
+        }
+
+        private static Mesh BuildBeveledPrismMesh(int sides, float bottomR, float topR, float height)
+        {
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            float halfH = height * 0.5f;
+
+            // Side quads (flat-shaded crisp low-poly facets)
+            for (int i = 0; i < sides; i++)
+            {
+                float a0 = (i / (float)sides) * Mathf.PI * 2f + Mathf.PI / sides;
+                float a1 = ((i + 1) / (float)sides) * Mathf.PI * 2f + Mathf.PI / sides;
+                Vector3 b0 = new Vector3(Mathf.Cos(a0) * bottomR, -halfH, Mathf.Sin(a0) * bottomR);
+                Vector3 b1 = new Vector3(Mathf.Cos(a1) * bottomR, -halfH, Mathf.Sin(a1) * bottomR);
+                Vector3 t0 = new Vector3(Mathf.Cos(a0) * topR, halfH, Mathf.Sin(a0) * topR);
+                Vector3 t1 = new Vector3(Mathf.Cos(a1) * topR, halfH, Mathf.Sin(a1) * topR);
+
+                int idx = verts.Count;
+                verts.Add(b0); verts.Add(t0); verts.Add(t1); verts.Add(b1);
+                tris.Add(idx); tris.Add(idx + 1); tris.Add(idx + 2);
+                tris.Add(idx); tris.Add(idx + 2); tris.Add(idx + 3);
+            }
+
+            // Top cap
+            int centerIdx = verts.Count;
+            verts.Add(new Vector3(0f, halfH, 0f));
+            for (int i = 0; i < sides; i++)
+            {
+                float a0 = (i / (float)sides) * Mathf.PI * 2f + Mathf.PI / sides;
+                float a1 = ((i + 1) / (float)sides) * Mathf.PI * 2f + Mathf.PI / sides;
+                int idx = verts.Count;
+                verts.Add(new Vector3(Mathf.Cos(a0) * topR, halfH, Mathf.Sin(a0) * topR));
+                verts.Add(new Vector3(Mathf.Cos(a1) * topR, halfH, Mathf.Sin(a1) * topR));
+                tris.Add(centerIdx); tris.Add(idx + 1); tris.Add(idx);
+            }
+
+            var mesh = new Mesh { name = "RunicAltar_BeveledPrism" };
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static Mesh BuildTaperedObeliskMesh()
+        {
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            int sides = 4;
+            float baseR = 0.62f;
+            float neckR = 0.36f;
+            float shaftH = 2.45f;
+            float apexH = 3.05f;
+
+            Vector3 apex = new Vector3(0f, apexH, 0f);
+            for (int i = 0; i < sides; i++)
+            {
+                float a0 = (i / (float)sides) * Mathf.PI * 2f + Mathf.PI * 0.25f;
+                float a1 = ((i + 1) / (float)sides) * Mathf.PI * 2f + Mathf.PI * 0.25f;
+                Vector3 b0 = new Vector3(Mathf.Cos(a0) * baseR, 0f, Mathf.Sin(a0) * baseR);
+                Vector3 b1 = new Vector3(Mathf.Cos(a1) * baseR, 0f, Mathf.Sin(a1) * baseR);
+                Vector3 t0 = new Vector3(Mathf.Cos(a0) * neckR, shaftH, Mathf.Sin(a0) * neckR);
+                Vector3 t1 = new Vector3(Mathf.Cos(a1) * neckR, shaftH, Mathf.Sin(a1) * neckR);
+
+                // Tapered shaft face
+                int idx = verts.Count;
+                verts.Add(b0); verts.Add(t0); verts.Add(t1); verts.Add(b1);
+                tris.Add(idx); tris.Add(idx + 1); tris.Add(idx + 2);
+                tris.Add(idx); tris.Add(idx + 2); tris.Add(idx + 3);
+
+                // Sharp pyramid capstone face
+                int pIdx = verts.Count;
+                verts.Add(t0); verts.Add(apex); verts.Add(t1);
+                tris.Add(pIdx); tris.Add(pIdx + 1); tris.Add(pIdx + 2);
+            }
+
+            var mesh = new Mesh { name = "RunicAltar_Obelisk" };
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static Mesh BuildFacetedCrystalMesh()
+        {
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            int sides = 6;
+            float midR = 0.34f;
+            float topY = 0.62f;
+            float botY = -0.52f;
+            Vector3 top = new Vector3(0f, topY, 0f);
+            Vector3 bot = new Vector3(0f, botY, 0f);
+
+            for (int i = 0; i < sides; i++)
+            {
+                float a0 = (i / (float)sides) * Mathf.PI * 2f;
+                float a1 = ((i + 1) / (float)sides) * Mathf.PI * 2f;
+                Vector3 m0 = new Vector3(Mathf.Cos(a0) * midR, 0.05f, Mathf.Sin(a0) * midR);
+                Vector3 m1 = new Vector3(Mathf.Cos(a1) * midR, 0.05f, Mathf.Sin(a1) * midR);
+
+                int idx = verts.Count;
+                verts.Add(m0); verts.Add(top); verts.Add(m1);
+                tris.Add(idx); tris.Add(idx + 1); tris.Add(idx + 2);
+
+                int bIdx = verts.Count;
+                verts.Add(m1); verts.Add(bot); verts.Add(m0);
+                tris.Add(bIdx); tris.Add(bIdx + 1); tris.Add(bIdx + 2);
+            }
+
+            var mesh = new Mesh { name = "RunicAltar_Crystal" };
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static Mesh BuildTorusRingMesh(int mainSegs, int tubeSegs, float majorR, float minorR)
+        {
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            for (int i = 0; i < mainSegs; i++)
+            {
+                float u = (i / (float)mainSegs) * Mathf.PI * 2f;
+                Vector3 center = new Vector3(Mathf.Cos(u) * majorR, 0f, Mathf.Sin(u) * majorR);
+                Vector3 radDir = new Vector3(Mathf.Cos(u), 0f, Mathf.Sin(u));
+                for (int j = 0; j < tubeSegs; j++)
+                {
+                    float v = (j / (float)tubeSegs) * Mathf.PI * 2f;
+                    verts.Add(center + radDir * (Mathf.Cos(v) * minorR) + Vector3.up * (Mathf.Sin(v) * minorR));
+                }
+            }
+            for (int i = 0; i < mainSegs; i++)
+            {
+                int nextI = (i + 1) % mainSegs;
+                for (int j = 0; j < tubeSegs; j++)
+                {
+                    int nextJ = (j + 1) % tubeSegs;
+                    int a = i * tubeSegs + j;
+                    int b = nextI * tubeSegs + j;
+                    int c = nextI * tubeSegs + nextJ;
+                    int d = i * tubeSegs + nextJ;
+                    tris.Add(a); tris.Add(c); tris.Add(b);
+                    tris.Add(a); tris.Add(d); tris.Add(c);
+                }
+            }
+            var mesh = new Mesh { name = "RunicAltar_TorusRing" };
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
         private void SpawnRunicAltar(
             Transform parent,
             Vector3 worldCentroid,
@@ -5678,52 +6290,262 @@ namespace LittleStorm.World
             BiomeSpec biome,
             List<(Vector3 pos, float clearance)> blockedSpots)
         {
+            EnsureRunicAltarMeshes();
+
             float surfaceY = worldCentroid.y + TopHeight * 0.5f;
             Vector3 pos = new Vector3(worldCentroid.x, surfaceY, worldCentroid.z);
-            blockedSpots.Add((pos, 3.6f));
+            blockedSpots.Add((pos, 3.9f));
 
             var go = new GameObject($"RunicAltar_B{biome.Index + 1}");
             go.transform.SetParent(parent, true);
             go.transform.position = pos;
 
-            Color runeColor = Color.Lerp(new Color(0.24f, 0.86f, 1.00f), biome.FoliageColor, 0.35f);
+            // Unique vibrant rune energy color & biome-tinted carved stone per biome
+            float hue = Mathf.Repeat(biome.Index * 0.173f + 0.52f, 1.0f);
+            Color runeColor = Color.Lerp(Color.HSVToRGB(hue, 0.78f, 1.0f), biome.FoliageColor, 0.25f);
             Material runeGlowMat = new Material(towerGlowMat != null ? towerGlowMat : brassMat);
             if (runeGlowMat.HasProperty("_BaseColor")) runeGlowMat.SetColor("_BaseColor", runeColor);
             if (runeGlowMat.HasProperty("_EmissionColor"))
             {
                 runeGlowMat.EnableKeyword("_EMISSION");
-                runeGlowMat.SetColor("_EmissionColor", runeColor * 1.45f);
+                runeGlowMat.SetColor("_EmissionColor", runeColor * 1.65f);
             }
 
             Material ringMat = new Material(padFillMat != null ? padFillMat : runeGlowMat);
-            if (ringMat.HasProperty("_BaseColor")) ringMat.SetColor("_BaseColor", new Color(runeColor.r, runeColor.g, runeColor.b, 0.72f));
+            if (ringMat.HasProperty("_BaseColor")) ringMat.SetColor("_BaseColor", new Color(runeColor.r, runeColor.g, runeColor.b, 0.78f));
 
-            // Stepped stone dais
-            CreatePart(PrimitiveType.Cylinder, "DaisOuter", go.transform, new Vector3(0f, 0.14f, 0f), new Vector3(3.1f, 0.14f, 3.1f), Vector3.zero, cliffMat);
-            CreatePart(PrimitiveType.Cylinder, "DaisInner", go.transform, new Vector3(0f, 0.30f, 0f), new Vector3(2.2f, 0.14f, 2.2f), Vector3.zero, stoneTemplateMat != null ? stoneTemplateMat : cliffMat);
+            Material darkStoneMat = new Material(cliffMat != null ? cliffMat : stoneTemplateMat);
+            if (darkStoneMat.HasProperty("_BaseColor")) darkStoneMat.SetColor("_BaseColor", Color.Lerp(Color.white, biome.StoneColor, 0.48f));
+            Material carvedStoneMat = new Material(stoneTemplateMat != null ? stoneTemplateMat : cliffMat);
+            if (carvedStoneMat.HasProperty("_BaseColor")) carvedStoneMat.SetColor("_BaseColor", Color.Lerp(Color.white, biome.StoneColor * 1.15f, 0.52f));
+            Material goldTrimMat = (biome.Index % 2 == 0 && brassMat != null) ? brassMat : (steelMat != null ? steelMat : runeGlowMat);
 
-            // Glowing ground activation ring around the dais
-            var ring = CreatePart(PrimitiveType.Cylinder, "RuneRing", go.transform, new Vector3(0f, 0.05f, 0f), new Vector3(5.8f, 0.025f, 5.8f), Vector3.zero, ringMat);
-            if (ring.TryGetComponent<Collider>(out var ringCol)) Destroy(ringCol);
+            // Ground activation torus ring (shared across all archetypes so player always recognizes the interactive sanctuary)
+            CreateCustomMeshPart("GroundRuneRing", go.transform, sharedAltarGroundRingMesh, new Vector3(0f, 0.08f, 0f), Vector3.one, Vector3.zero, ringMat);
 
-            // Carved tapered obelisk monolith + glowing rune bands
-            CreatePart(PrimitiveType.Cube, "ObeliskBase", go.transform, new Vector3(0f, 1.05f, 0f), new Vector3(0.95f, 1.35f, 0.95f), new Vector3(0f, 45f, 0f), cliffMat);
-            CreatePart(PrimitiveType.Cube, "ObeliskShaft", go.transform, new Vector3(0f, 2.25f, 0f), new Vector3(0.68f, 1.45f, 0.68f), new Vector3(0f, 45f, 0f), steelMat != null ? steelMat : cliffMat);
-            CreatePart(PrimitiveType.Cube, "RuneBandLow", go.transform, new Vector3(0f, 1.48f, 0f), new Vector3(0.84f, 0.14f, 0.84f), new Vector3(0f, 45f, 0f), runeGlowMat);
-            CreatePart(PrimitiveType.Cube, "RuneBandHigh", go.transform, new Vector3(0f, 2.48f, 0f), new Vector3(0.74f, 0.14f, 0.74f), new Vector3(0f, 45f, 0f), runeGlowMat);
-
-            // 4 flanking mini rune pillars
-            for (int p = 0; p < 4; p++)
+            // Pick a distinct architectural archetype for each altar occurrence so consecutive altars NEVER repeat!
+            int altarOrdinal = 0;
+            if (runicAltarBiomes != null)
             {
-                float rad = (p * 90f + 45f) * Mathf.Deg2Rad;
-                Vector3 pPos = new Vector3(Mathf.Cos(rad) * 1.45f, 0.65f, Mathf.Sin(rad) * 1.45f);
-                CreatePart(PrimitiveType.Cube, $"MiniPillar_{p}", go.transform, pPos, new Vector3(0.28f, 0.85f, 0.28f), new Vector3(0f, p * 90f, 0f), cliffMat);
-                CreatePart(PrimitiveType.Cube, $"MiniCap_{p}", go.transform, pPos + Vector3.up * 0.46f, new Vector3(0.22f, 0.12f, 0.22f), new Vector3(0f, p * 90f + 45f, 0f), runeGlowMat);
+                foreach (int b in runicAltarBiomes)
+                {
+                    if (b < biome.Index) altarOrdinal++;
+                }
+            }
+            int archetype = altarOrdinal % 8;
+
+            Transform crystalTr;
+            Transform outerHaloTr;
+            Transform innerHaloTr;
+
+            switch (archetype)
+            {
+                case 0: // 1. Kadim Dikilitaş (Tapered Obelisk + 4 Inward Guardian Pillars)
+                {
+                    CreateCustomMeshPart("DaisBase", go.transform, sharedAltarOctaDaisMesh, new Vector3(0f, 0.14f, 0f), new Vector3(2.15f, 0.28f, 2.15f), Vector3.zero, darkStoneMat);
+                    CreateCustomMeshPart("DaisMid", go.transform, sharedAltarOctaDaisMesh, new Vector3(0f, 0.36f, 0f), new Vector3(1.52f, 0.22f, 1.52f), new Vector3(0f, 22.5f, 0f), carvedStoneMat);
+                    CreateCustomMeshPart("ObeliskMonolith", go.transform, sharedAltarObeliskMesh, new Vector3(0f, 0.48f, 0f), Vector3.one, Vector3.zero, darkStoneMat, addBoxCollider: true);
+                    for (int s = 0; s < 4; s++)
+                    {
+                        float rad = s * 90f * Mathf.Deg2Rad;
+                        var strip = CreatePart(PrimitiveType.Cube, $"RuneGlyph_{s}", go.transform, new Vector3(Mathf.Cos(rad) * 0.36f, 1.68f, Mathf.Sin(rad) * 0.36f), new Vector3(0.06f, 1.48f, 0.14f), new Vector3(0f, -s * 90f, 0f), runeGlowMat);
+                        if (strip.TryGetComponent<Collider>(out var c)) Destroy(c);
+                    }
+                    for (int p = 0; p < 4; p++)
+                    {
+                        float rad = (p * 90f + 45f) * Mathf.Deg2Rad;
+                        Vector3 pPos = new Vector3(Mathf.Cos(rad) * 1.62f, 0.22f, Mathf.Sin(rad) * 1.62f);
+                        var pv = new GameObject($"GuardianPillar_{p}");
+                        pv.transform.SetParent(go.transform, false);
+                        pv.transform.localPosition = pPos;
+                        pv.transform.localRotation = Quaternion.LookRotation(-new Vector3(pPos.x, 0f, pPos.z).normalized, Vector3.up) * Quaternion.Euler(11f, 0f, 0f);
+                        CreateCustomMeshPart("Shaft", pv.transform, sharedAltarObeliskMesh, Vector3.zero, new Vector3(0.38f, 0.52f, 0.38f), Vector3.zero, carvedStoneMat);
+                        CreateCustomMeshPart("Tip", pv.transform, sharedAltarCrystalMesh, new Vector3(0f, 1.78f, 0f), new Vector3(0.42f, 0.42f, 0.42f), Vector3.zero, runeGlowMat);
+                    }
+                    Vector3 cPos = new Vector3(0f, 4.25f, 0f);
+                    crystalTr = CreateCustomMeshPart("FloatingRuneCrystal", go.transform, sharedAltarCrystalMesh, cPos, Vector3.one, Vector3.zero, runeGlowMat).transform;
+                    outerHaloTr = CreateCustomMeshPart("OuterHalo", go.transform, sharedAltarHaloRingMesh, cPos, Vector3.one, new Vector3(26f, 0f, 18f), goldTrimMat).transform;
+                    innerHaloTr = CreateCustomMeshPart("InnerHalo", go.transform, sharedAltarHaloRingMesh, cPos, new Vector3(0.72f, 0.72f, 0.72f), new Vector3(-32f, 45f, -20f), runeGlowMat).transform;
+                    break;
+                }
+
+                case 1: // 2. İkiz Rün Kemeri (Twin Towering Portal Archway + Suspended Center Crystal)
+                {
+                    CreateCustomMeshPart("ArchPlinth", go.transform, sharedAltarOctaDaisMesh, new Vector3(0f, 0.16f, 0f), new Vector3(2.35f, 0.32f, 1.55f), Vector3.zero, darkStoneMat);
+                    CreateCustomMeshPart("LeftArchPillar", go.transform, sharedAltarObeliskMesh, new Vector3(-1.35f, 0.30f, 0f), new Vector3(0.78f, 1.18f, 0.78f), new Vector3(0f, 0f, -9f), carvedStoneMat, addBoxCollider: true);
+                    CreateCustomMeshPart("RightArchPillar", go.transform, sharedAltarObeliskMesh, new Vector3(1.35f, 0.30f, 0f), new Vector3(0.78f, 1.18f, 0.78f), new Vector3(0f, 0f, 9f), carvedStoneMat, addBoxCollider: true);
+                    // Overhead carved stone & gold bridge lintel
+                    var lintel = CreatePart(PrimitiveType.Cube, "ArchLintel", go.transform, new Vector3(0f, 3.65f, 0f), new Vector3(2.85f, 0.42f, 0.72f), Vector3.zero, darkStoneMat);
+                    if (lintel.TryGetComponent<Collider>(out var lc)) Destroy(lc);
+                    var crown = CreatePart(PrimitiveType.Cube, "ArchGoldCrown", go.transform, new Vector3(0f, 3.94f, 0f), new Vector3(2.10f, 0.16f, 0.80f), Vector3.zero, goldTrimMat);
+                    if (crown.TryGetComponent<Collider>(out var cc)) Destroy(cc);
+                    CreateCustomMeshPart("ArchKeystone", go.transform, sharedAltarCrystalMesh, new Vector3(0f, 4.35f, 0f), new Vector3(0.75f, 0.65f, 0.75f), Vector3.zero, runeGlowMat);
+
+                    Vector3 cPos = new Vector3(0f, 2.15f, 0f);
+                    crystalTr = CreateCustomMeshPart("FloatingRuneCrystal", go.transform, sharedAltarCrystalMesh, cPos, new Vector3(1.25f, 1.35f, 1.25f), Vector3.zero, runeGlowMat).transform;
+                    outerHaloTr = CreateCustomMeshPart("OuterHalo", go.transform, sharedAltarHaloRingMesh, cPos, new Vector3(1.35f, 1.35f, 1.35f), new Vector3(90f, 0f, 0f), goldTrimMat).transform;
+                    innerHaloTr = CreateCustomMeshPart("InnerHalo", go.transform, sharedAltarHaloRingMesh, cPos, new Vector3(0.95f, 0.95f, 0.95f), new Vector3(45f, 45f, 0f), runeGlowMat).transform;
+                    break;
+                }
+
+                case 2: // 3. Gök Küresi / Astrolabium (Giant 3-Ring Gyroscopic Armillary Sphere)
+                {
+                    CreateCustomMeshPart("OrreryBase", go.transform, sharedAltarOctaDaisMesh, new Vector3(0f, 0.18f, 0f), new Vector3(2.10f, 0.36f, 2.10f), Vector3.zero, darkStoneMat);
+                    CreateCustomMeshPart("OrreryPedestal", go.transform, sharedAltarOctaDaisMesh, new Vector3(0f, 0.72f, 0f), new Vector3(0.95f, 0.85f, 0.95f), Vector3.zero, carvedStoneMat, addBoxCollider: true);
+                    for (int f = 0; f < 3; f++)
+                    {
+                        float ang = f * 120f;
+                        float rad = ang * Mathf.Deg2Rad;
+                        var fin = CreatePart(PrimitiveType.Cube, $"OrreryFin_{f}", go.transform, new Vector3(Mathf.Cos(rad) * 1.12f, 0.68f, Mathf.Sin(rad) * 1.12f), new Vector3(0.24f, 1.15f, 0.55f), new Vector3(0f, -ang, 22f), goldTrimMat);
+                        if (fin.TryGetComponent<Collider>(out var fc)) Destroy(fc);
+                    }
+                    Vector3 cPos = new Vector3(0f, 2.75f, 0f);
+                    // Static giant meridian ring + 2 counter-spinning gyroscopic armillary rings
+                    CreateCustomMeshPart("MeridianRing", go.transform, sharedAltarHaloRingMesh, cPos, new Vector3(1.95f, 1.95f, 1.95f), new Vector3(90f, 0f, 0f), carvedStoneMat);
+                    crystalTr = CreateCustomMeshPart("FloatingRuneCrystal", go.transform, sharedAltarCrystalMesh, cPos, new Vector3(1.18f, 1.18f, 1.18f), Vector3.zero, runeGlowMat).transform;
+                    outerHaloTr = CreateCustomMeshPart("OuterHalo", go.transform, sharedAltarHaloRingMesh, cPos, new Vector3(1.62f, 1.62f, 1.62f), new Vector3(38f, 15f, 25f), goldTrimMat).transform;
+                    innerHaloTr = CreateCustomMeshPart("InnerHalo", go.transform, sharedAltarHaloRingMesh, cPos, new Vector3(1.22f, 1.22f, 1.22f), new Vector3(-52f, 60f, -18f), runeGlowMat).transform;
+                    break;
+                }
+
+                case 3: // 4. Üçlü Kristal Kümelenmesi (Tri-Spire Jagged Crystal Sanctuary)
+                {
+                    CreateCustomMeshPart("ClusterBase", go.transform, sharedAltarOctaDaisMesh, new Vector3(0f, 0.16f, 0f), new Vector3(2.25f, 0.32f, 2.25f), Vector3.zero, darkStoneMat);
+                    float[] spireScales = { 1.15f, 0.92f, 0.80f };
+                    for (int s = 0; s < 3; s++)
+                    {
+                        float ang = s * 120f + 20f;
+                        float rad = ang * Mathf.Deg2Rad;
+                        var sp = new GameObject($"CrystalSpire_{s}");
+                        sp.transform.SetParent(go.transform, false);
+                        sp.transform.localPosition = new Vector3(Mathf.Cos(rad) * 1.05f, 0.28f, Mathf.Sin(rad) * 1.05f);
+                        sp.transform.localRotation = Quaternion.Euler(Mathf.Sin(rad) * 16f, ang, -Mathf.Cos(rad) * 16f);
+                        CreateCustomMeshPart("SpireStone", sp.transform, sharedAltarObeliskMesh, Vector3.zero, new Vector3(0.68f, spireScales[s], 0.68f), Vector3.zero, carvedStoneMat, addBoxCollider: s == 0);
+                        CreateCustomMeshPart("SpireCrystal", sp.transform, sharedAltarCrystalMesh, new Vector3(0f, 3.0f * spireScales[s], 0f), new Vector3(0.75f, 1.1f, 0.75f), Vector3.zero, runeGlowMat);
+                    }
+                    Vector3 cPos = new Vector3(0f, 2.45f, 0f);
+                    crystalTr = CreateCustomMeshPart("FloatingRuneCrystal", go.transform, sharedAltarCrystalMesh, cPos, new Vector3(1.15f, 1.35f, 1.15f), Vector3.zero, runeGlowMat).transform;
+                    outerHaloTr = CreateCustomMeshPart("OuterHalo", go.transform, sharedAltarHaloRingMesh, cPos, new Vector3(1.15f, 1.15f, 1.15f), new Vector3(18f, 0f, 12f), goldTrimMat).transform;
+                    innerHaloTr = CreateCustomMeshPart("InnerHalo", go.transform, sharedAltarHaloRingMesh, cPos, new Vector3(0.78f, 0.78f, 0.78f), new Vector3(-25f, 45f, 15f), runeGlowMat).transform;
+                    break;
+                }
+
+                case 4: // 5. Ters Yüzen Piramit Ziggurat (Stepped Ziggurat + Giant Inverted Levitating Pyramid)
+                {
+                    CreateCustomMeshPart("ZigTier1", go.transform, sharedAltarOctaDaisMesh, new Vector3(0f, 0.16f, 0f), new Vector3(2.35f, 0.32f, 2.35f), new Vector3(0f, 22.5f, 0f), darkStoneMat);
+                    CreateCustomMeshPart("ZigTier2", go.transform, sharedAltarOctaDaisMesh, new Vector3(0f, 0.44f, 0f), new Vector3(1.75f, 0.28f, 1.75f), new Vector3(0f, 22.5f, 0f), carvedStoneMat, addBoxCollider: true);
+                    CreateCustomMeshPart("ZigTier3", go.transform, sharedAltarOctaDaisMesh, new Vector3(0f, 0.70f, 0f), new Vector3(1.15f, 0.24f, 1.15f), new Vector3(0f, 22.5f, 0f), goldTrimMat);
+                    // 4 corner flame braziers
+                    for (int b = 0; b < 4; b++)
+                    {
+                        float rad = (b * 90f + 45f) * Mathf.Deg2Rad;
+                        Vector3 bPos = new Vector3(Mathf.Cos(rad) * 1.65f, 0.50f, Mathf.Sin(rad) * 1.65f);
+                        CreateCustomMeshPart($"Brazier_{b}", go.transform, sharedAltarOctaDaisMesh, bPos, new Vector3(0.32f, 0.55f, 0.32f), Vector3.zero, darkStoneMat);
+                        CreateCustomMeshPart($"BrazierFlame_{b}", go.transform, sharedAltarCrystalMesh, bPos + Vector3.up * 0.48f, new Vector3(0.38f, 0.45f, 0.38f), Vector3.zero, runeGlowMat);
+                    }
+                    // Giant inverted hovering obelisk-pyramid!
+                    Vector3 cPos = new Vector3(0f, 3.65f, 0f);
+                    var invPyr = CreateCustomMeshPart("FloatingInvertedPyramid", go.transform, sharedAltarObeliskMesh, cPos, new Vector3(1.35f, 0.78f, 1.35f), new Vector3(180f, 45f, 0f), runeGlowMat);
+                    crystalTr = invPyr.transform;
+                    outerHaloTr = CreateCustomMeshPart("OuterHalo", go.transform, sharedAltarHaloRingMesh, new Vector3(0f, 2.55f, 0f), new Vector3(1.35f, 1.35f, 1.35f), new Vector3(12f, 0f, 0f), goldTrimMat).transform;
+                    innerHaloTr = CreateCustomMeshPart("InnerHalo", go.transform, sharedAltarHaloRingMesh, new Vector3(0f, 2.55f, 0f), new Vector3(0.95f, 0.95f, 0.95f), new Vector3(-14f, 60f, 0f), runeGlowMat).transform;
+                    break;
+                }
+
+                case 5: // 6. Beşli Dolmen Taş Çemberi (Ancient Stonehenge Pentagon Ring)
+                {
+                    CreateCustomMeshPart("DolmenFloor", go.transform, sharedAltarOctaDaisMesh, new Vector3(0f, 0.12f, 0f), new Vector3(2.45f, 0.24f, 2.45f), Vector3.zero, darkStoneMat);
+                    for (int s = 0; s < 5; s++)
+                    {
+                        float a0 = s * 72f * Mathf.Deg2Rad;
+                        float a1 = (s + 1) * 72f * Mathf.Deg2Rad;
+                        Vector3 p0 = new Vector3(Mathf.Cos(a0) * 1.85f, 0.20f, Mathf.Sin(a0) * 1.85f);
+                        Vector3 p1 = new Vector3(Mathf.Cos(a1) * 1.85f, 0.20f, Mathf.Sin(a1) * 1.85f);
+                        CreateCustomMeshPart($"DolmenPillar_{s}", go.transform, sharedAltarObeliskMesh, p0, new Vector3(0.55f, 0.82f, 0.55f), new Vector3(0f, -s * 72f, 0f), carvedStoneMat, addBoxCollider: s == 0);
+                        if (s % 2 == 0)
+                        {
+                            Vector3 mid = (p0 + p1) * 0.5f + Vector3.up * 2.22f;
+                            var arch = CreatePart(PrimitiveType.Cube, $"DolmenLintel_{s}", go.transform, mid, new Vector3(2.15f, 0.34f, 0.52f), new Vector3(0f, -(s * 72f + 36f) + 90f, 0f), darkStoneMat);
+                            if (arch.TryGetComponent<Collider>(out var ac)) Destroy(ac);
+                        }
+                    }
+                    CreateCustomMeshPart("CenterAltarStone", go.transform, sharedAltarOctaDaisMesh, new Vector3(0f, 0.45f, 0f), new Vector3(0.88f, 0.48f, 0.88f), Vector3.zero, goldTrimMat);
+                    Vector3 cPos = new Vector3(0f, 2.35f, 0f);
+                    crystalTr = CreateCustomMeshPart("FloatingRuneCrystal", go.transform, sharedAltarCrystalMesh, cPos, new Vector3(1.22f, 1.45f, 1.22f), Vector3.zero, runeGlowMat).transform;
+                    outerHaloTr = CreateCustomMeshPart("OuterHalo", go.transform, sharedAltarHaloRingMesh, cPos, new Vector3(1.18f, 1.18f, 1.18f), new Vector3(22f, 0f, 14f), goldTrimMat).transform;
+                    innerHaloTr = CreateCustomMeshPart("InnerHalo", go.transform, sharedAltarHaloRingMesh, cPos, new Vector3(0.82f, 0.82f, 0.82f), new Vector3(-28f, 45f, -12f), runeGlowMat).transform;
+                    break;
+                }
+
+                case 6: // 7. Sarmal Yüzen Taş Totemi (Levitating Twisted Spiral Stone Slabs)
+                {
+                    CreateCustomMeshPart("SpiralBase", go.transform, sharedAltarOctaDaisMesh, new Vector3(0f, 0.16f, 0f), new Vector3(2.05f, 0.32f, 2.05f), Vector3.zero, darkStoneMat, addBoxCollider: true);
+                    for (int tierIdx = 0; tierIdx < 6; tierIdx++)
+                    {
+                        float y = 0.55f + tierIdx * 0.48f;
+                        float sScale = Mathf.Lerp(1.25f, 0.52f, tierIdx / 5f);
+                        float rotY = tierIdx * 24f;
+                        CreateCustomMeshPart($"SpiralSlab_{tierIdx}", go.transform, sharedAltarOctaDaisMesh, new Vector3(0f, y, 0f), new Vector3(sScale, 0.24f, sScale), new Vector3(0f, rotY, 0f), tierIdx % 2 == 0 ? carvedStoneMat : darkStoneMat);
+                        CreateCustomMeshPart($"SpiralSeam_{tierIdx}", go.transform, sharedAltarOctaDaisMesh, new Vector3(0f, y + 0.16f, 0f), new Vector3(sScale * 0.72f, 0.08f, sScale * 0.72f), new Vector3(0f, rotY + 12f, 0f), runeGlowMat);
+                    }
+                    Vector3 cPos = new Vector3(0f, 4.10f, 0f);
+                    crystalTr = CreateCustomMeshPart("FloatingRuneCrystal", go.transform, sharedAltarCrystalMesh, cPos, new Vector3(1.05f, 1.25f, 1.05f), Vector3.zero, runeGlowMat).transform;
+                    outerHaloTr = CreateCustomMeshPart("OuterHalo", go.transform, sharedAltarHaloRingMesh, cPos, new Vector3(1.25f, 1.25f, 1.25f), new Vector3(32f, 0f, 22f), goldTrimMat).transform;
+                    innerHaloTr = CreateCustomMeshPart("InnerHalo", go.transform, sharedAltarHaloRingMesh, cPos, new Vector3(0.84f, 0.84f, 0.84f), new Vector3(-36f, 40f, -18f), runeGlowMat).transform;
+                    break;
+                }
+
+                default: // 8. Açılan Rün Lotusu (Blooming 6-Petal Sculpted Stone Lotus Shrine)
+                {
+                    CreateCustomMeshPart("LotusPondBase", go.transform, sharedAltarOctaDaisMesh, new Vector3(0f, 0.15f, 0f), new Vector3(2.30f, 0.30f, 2.30f), Vector3.zero, darkStoneMat);
+                    CreateCustomMeshPart("LotusCorePedestal", go.transform, sharedAltarOctaDaisMesh, new Vector3(0f, 0.55f, 0f), new Vector3(0.95f, 0.55f, 0.95f), Vector3.zero, goldTrimMat, addBoxCollider: true);
+                    for (int p = 0; p < 6; p++)
+                    {
+                        float ang = p * 60f;
+                        float rad = ang * Mathf.Deg2Rad;
+                        var petalPivot = new GameObject($"LotusPetal_{p}");
+                        petalPivot.transform.SetParent(go.transform, false);
+                        petalPivot.transform.localPosition = new Vector3(Mathf.Cos(rad) * 1.18f, 0.28f, Mathf.Sin(rad) * 1.18f);
+                        petalPivot.transform.localRotation = Quaternion.LookRotation(new Vector3(Mathf.Cos(rad), 0f, Mathf.Sin(rad)), Vector3.up) * Quaternion.Euler(26f, 0f, 0f);
+                        CreateCustomMeshPart("PetalBlade", petalPivot.transform, sharedAltarObeliskMesh, Vector3.zero, new Vector3(0.62f, 0.72f, 0.28f), Vector3.zero, carvedStoneMat);
+                        CreateCustomMeshPart("PetalTipGlow", petalPivot.transform, sharedAltarCrystalMesh, new Vector3(0f, 2.18f, 0f), new Vector3(0.32f, 0.42f, 0.32f), Vector3.zero, runeGlowMat);
+                    }
+                    Vector3 cPos = new Vector3(0f, 2.55f, 0f);
+                    crystalTr = CreateCustomMeshPart("FloatingRuneCrystal", go.transform, sharedAltarCrystalMesh, cPos, new Vector3(1.28f, 1.38f, 1.28f), Vector3.zero, runeGlowMat).transform;
+                    outerHaloTr = CreateCustomMeshPart("OuterHalo", go.transform, sharedAltarHaloRingMesh, cPos, new Vector3(1.38f, 1.38f, 1.38f), new Vector3(24f, 0f, 16f), goldTrimMat).transform;
+                    innerHaloTr = CreateCustomMeshPart("InnerHalo", go.transform, sharedAltarHaloRingMesh, cPos, new Vector3(0.92f, 0.92f, 0.92f), new Vector3(-28f, 50f, -15f), runeGlowMat).transform;
+                    break;
+                }
             }
 
-            // Floating spinning faceted rune crystal above the obelisk
-            var crystal = CreatePart(PrimitiveType.Cube, "FloatingRuneCrystal", go.transform, new Vector3(0f, 3.65f, 0f), new Vector3(0.56f, 0.56f, 0.56f), new Vector3(45f, 0f, 45f), runeGlowMat);
-            if (crystal.TryGetComponent<Collider>(out var cCol)) Destroy(cCol);
+            // Gentle Rising Mystic Rune Motes
+            var psGo = new GameObject("RuneMotes");
+            psGo.transform.SetParent(go.transform, false);
+            psGo.transform.localPosition = new Vector3(0f, 0.45f, 0f);
+            var ps = psGo.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.duration = 2.0f;
+            main.loop = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.6f, 2.8f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.45f, 0.95f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.16f);
+            main.startColor = new Color(runeColor.r, runeColor.g, runeColor.b, 0.85f);
+            main.maxParticles = 24;
+            var emission = ps.emission;
+            emission.rateOverTime = 8f;
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.radius = 2.1f;
+            shape.rotation = new Vector3(-90f, 0f, 0f);
+            var psRend = psGo.GetComponent<ParticleSystemRenderer>();
+            if (psRend != null)
+            {
+                psRend.sharedMaterial = runeGlowMat;
+                psRend.shadowCastingMode = ShadowCastingMode.Off;
+                psRend.receiveShadows = false;
+            }
+            ps.Play();
 
             // Deterministic biome-scaled trial quest (Kill Enemies / Gather Resources / Unlock Parcels)
             var qRng = new System.Random((biome.Index + 1) * 733 + worldSeed);
@@ -5738,7 +6560,7 @@ namespace LittleStorm.World
             };
 
             var station = go.AddComponent<RunicAltarStation>();
-            station.Configure($"runic_altar_b{biome.Index + 1}", biome.Index, qType, qTarget, crystal.transform, runeGlowMat, ringMat, runeColor);
+            station.Configure($"runic_altar_b{biome.Index + 1}", biome.Index, qType, qTarget, crystalTr, runeGlowMat, ringMat, runeColor, outerHaloTr, innerHaloTr, ps);
         }
 
         private bool isRestoringSave;
@@ -5943,60 +6765,553 @@ namespace LittleStorm.World
 
         private readonly Dictionary<int, Material> enemyBodyMatCache = new();
 
+        private static GameObject CreateEnemyPart(
+            PrimitiveType type,
+            string name,
+            Transform parent,
+            Vector3 localPos,
+            Vector3 localScale,
+            Vector3 localEuler,
+            Material mat)
+        {
+            var p = CreatePart(type, name, parent, localPos, localScale, localEuler, mat);
+            if (p.TryGetComponent<Collider>(out var c)) Destroy(c);
+            return p;
+        }
+
+        private static int GetEnemyTribeForBiome(int biomeIndex)
+        {
+            return biomeIndex switch
+            {
+                0 or 10 => 0,       // Forest / Pine: Horned Nature Stalker
+                1 or 2 => 1,        // Autumn / Sakura: Samurai / Oni Warrior
+                3 => 2,             // Purple Crystal: Amethyst Crystal Entity
+                4 => 3,             // Frozen Tundra: Hulking Frost Giant
+                5 or 8 => 4,        // Swamp / Acid Valley: Toxic Mushroom Stalker
+                7 => 5,             // Desert: Jackal / Anubis Guardian
+                9 => 6,             // Lava / Ash: Obsidian Fire Demon
+                6 or 11 => 7,       // Candy / Coral Reef: Abyssal Coral Trident Warrior
+                12 => 8,            // Biome 13 (Emerald Bamboo Valley): Warrior Panda / Bamboo Monk!
+                13 => 9,            // Biome 14 (Clockwork Brass Valley): Steampunk Wind-Up Automaton!
+                _ => (biomeIndex * 3 + 1) % 8
+            };
+        }
+
+        private EnemyAI BuildClockworkOwlEnemy(GameObject go, Transform visual, BiomeSpec biome, bool isGuardian)
+        {
+            Material brassBody = new Material(brassMat != null ? brassMat : stoneTemplateMat);
+            if (brassBody.HasProperty("_BaseColor")) brassBody.SetColor("_BaseColor", new Color(0.88f, 0.66f, 0.22f));
+            Material copperDark = new Material(steelMat != null ? steelMat : cliffMat);
+            if (copperDark.HasProperty("_BaseColor")) copperDark.SetColor("_BaseColor", new Color(0.46f, 0.24f, 0.14f));
+            Material patinaWing = new Material(stoneTemplateMat);
+            if (patinaWing.HasProperty("_BaseColor")) patinaWing.SetColor("_BaseColor", new Color(0.22f, 0.68f, 0.60f));
+
+            Material amberGlow = new Material(GetDangerMaterial());
+            Color eyeCol = isGuardian ? new Color(1.00f, 0.42f, 0.08f) : new Color(1.00f, 0.80f, 0.18f);
+            if (amberGlow.HasProperty("_BaseColor")) amberGlow.SetColor("_BaseColor", eyeCol);
+            if (amberGlow.HasProperty("_EmissionColor"))
+            {
+                amberGlow.EnableKeyword("_EMISSION");
+                amberGlow.SetColor("_EmissionColor", eyeCol * 1.85f);
+            }
+
+            // Hovering Owl Body Pivot (~1.75m off the ground!)
+            var bodyPivot = new GameObject("OwlBodyPivot").transform;
+            bodyPivot.SetParent(visual, false);
+            bodyPivot.localPosition = new Vector3(0f, 1.72f, 0f);
+
+            // Sculpted Brass & Copper Ovoid Owl Torso + Layered Chest Feathers + Furnace Core
+            CreateEnemyPart(PrimitiveType.Sphere, "OwlTorso", bodyPivot, Vector3.zero, new Vector3(0.68f, 0.88f, 0.62f), new Vector3(16f, 0f, 0f), brassBody);
+            CreateEnemyPart(PrimitiveType.Sphere, "OwlBellyPlate", bodyPivot, new Vector3(0f, -0.06f, 0.18f), new Vector3(0.50f, 0.62f, 0.34f), new Vector3(16f, 0f, 0f), copperDark);
+            CreateEnemyPart(PrimitiveType.Sphere, "OwlFurnaceCore", bodyPivot, new Vector3(0f, 0.08f, 0.34f), new Vector3(0.24f, 0.24f, 0.12f), Vector3.zero, amberGlow);
+
+            // Curved Tucked Owl Talons underneath body
+            for (int side = -1; side <= 1; side += 2)
+            {
+                CreateEnemyPart(PrimitiveType.Cylinder, $"TalonLeg_{side}", bodyPivot, new Vector3(side * 0.16f, -0.44f, 0.06f), new Vector3(0.07f, 0.16f, 0.07f), new Vector3(22f, 0f, 0f), copperDark);
+                CreateEnemyPart(PrimitiveType.Cube, $"TalonClaw_{side}", bodyPivot, new Vector3(side * 0.16f, -0.56f, 0.14f), new Vector3(0.14f, 0.07f, 0.22f), new Vector3(14f, 0f, 0f), brassBody);
+            }
+
+            // Owl Head + Tufted Brass Ear-Feathers + Sharp Curved Beak + Giant Glowing Lens Eyes
+            var head = new GameObject("OwlHead").transform;
+            head.SetParent(bodyPivot, false);
+            head.localPosition = new Vector3(0f, 0.48f, 0.12f);
+            CreateEnemyPart(PrimitiveType.Sphere, "OwlCranium", head, Vector3.zero, new Vector3(0.56f, 0.48f, 0.50f), Vector3.zero, brassBody);
+            CreateEnemyPart(PrimitiveType.Cube, "OwlBeak", head, new Vector3(0f, -0.04f, 0.28f), new Vector3(0.12f, 0.14f, 0.20f), new Vector3(32f, 0f, 0f), copperDark);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                // Oversized glowing clockwork lens eyes + dark rim
+                CreateEnemyPart(PrimitiveType.Cylinder, $"EyeRim_{side}", head, new Vector3(side * 0.15f, 0.04f, 0.22f), new Vector3(0.20f, 0.04f, 0.20f), new Vector3(90f, 0f, 0f), copperDark);
+                CreateEnemyPart(PrimitiveType.Sphere, $"OwlEye_{side}", head, new Vector3(side * 0.15f, 0.04f, 0.25f), new Vector3(0.14f, 0.14f, 0.08f), Vector3.zero, amberGlow);
+                // Pointed tufted bronze ear-feathers
+                CreateEnemyPart(PrimitiveType.Cube, $"EarTuft_{side}", head, new Vector3(side * 0.24f, 0.26f, 0.02f), new Vector3(0.10f, 0.28f, 0.12f), new Vector3(-12f, 0f, side * -34f), copperDark);
+            }
+
+            var cogPrefab = UnityEngine.Resources.Load<GameObject>("Biome14_Cogwheel");
+            if (isGuardian && cogPrefab != null)
+            {
+                var crownCog = Instantiate(cogPrefab, head);
+                crownCog.name = "BossOwlCrownCog";
+                crownCog.transform.localPosition = new Vector3(0f, 0.42f, 0f);
+                crownCog.transform.localScale = Vector3.one * 0.44f;
+                foreach (var c in crownCog.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                var sp = crownCog.AddComponent<ClockworkSpin>();
+                sp.Axis = Vector3.up;
+                sp.DegreesPerSecond = 65f;
+            }
+
+            // Articulated Mechanical Wings (Spinning Cogwheel Shoulder Joint + 4 Fanned Brass/Patina Feather Blades!)
+            Transform BuildOwlWing(string sideName, int sideSign)
+            {
+                var wing = new GameObject($"OwlWing{sideName}").transform;
+                wing.SetParent(bodyPivot, false);
+                wing.localPosition = new Vector3(sideSign * 0.34f, 0.18f, -0.02f);
+
+                if (cogPrefab != null)
+                {
+                    var shCog = Instantiate(cogPrefab, wing);
+                    shCog.name = $"WingJointCog_{sideName}";
+                    shCog.transform.localPosition = Vector3.zero;
+                    shCog.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    shCog.transform.localScale = Vector3.one * 0.34f;
+                    foreach (var c in shCog.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                    var sp = shCog.AddComponent<ClockworkSpin>();
+                    sp.Axis = Vector3.up;
+                    sp.DegreesPerSecond = sideSign * 90f;
+                }
+
+                // Main copper wing spar + 4 fanned metallic feather blades
+                CreateEnemyPart(PrimitiveType.Cube, "WingSpar", wing, new Vector3(sideSign * 0.62f, 0.04f, 0f), new Vector3(1.24f, 0.08f, 0.16f), Vector3.zero, copperDark);
+                for (int f = 0; f < 4; f++)
+                {
+                    float fx = sideSign * (0.34f + f * 0.28f);
+                    float flen = 0.68f - f * 0.08f;
+                    CreateEnemyPart(PrimitiveType.Cube, $"Feather_{f}", wing,
+                        new Vector3(fx, 0f, -flen * 0.42f),
+                        new Vector3(0.24f, 0.045f, flen),
+                        new Vector3(0f, sideSign * (12f - f * 6f), 0f),
+                        f % 2 == 0 ? brassBody : patinaWing);
+                }
+                return wing;
+            }
+
+            Transform wingL = BuildOwlWing("L", -1);
+            Transform wingR = BuildOwlWing("R", 1);
+
+            // Fanned Mechanical Tail
+            var tail = new GameObject("OwlTail").transform;
+            tail.SetParent(bodyPivot, false);
+            tail.localPosition = new Vector3(0f, -0.26f, -0.26f);
+            CreateEnemyPart(PrimitiveType.Cube, "TailFeatherC", tail, new Vector3(0f, 0f, -0.26f), new Vector3(0.22f, 0.05f, 0.52f), Vector3.zero, brassBody);
+            CreateEnemyPart(PrimitiveType.Cube, "TailFeatherL", tail, new Vector3(-0.16f, 0f, -0.22f), new Vector3(0.18f, 0.05f, 0.44f), new Vector3(0f, 18f, 0f), patinaWing);
+            CreateEnemyPart(PrimitiveType.Cube, "TailFeatherR", tail, new Vector3(0.16f, 0f, -0.22f), new Vector3(0.18f, 0.05f, 0.44f), new Vector3(0f, -18f, 0f), patinaWing);
+
+            var owlAnim = visual.gameObject.AddComponent<ClockworkOwlAnimator>();
+            owlAnim.BodyPivot = bodyPivot;
+            owlAnim.Head = head;
+            owlAnim.WingL = wingL;
+            owlAnim.WingR = wingR;
+            owlAnim.Tail = tail;
+            owlAnim.Configure();
+
+            // Ground telegraph ring shown where the glowing cogwheel will strike
+            var telegraph = CreatePart(PrimitiveType.Cylinder, "TelegraphRing", go.transform, new Vector3(0f, 0.06f, 0f), new Vector3(1f, 0.05f, 1f), Vector3.zero, amberGlow);
+            telegraph.SetActive(false);
+
+            var enemy = go.AddComponent<EnemyAI>();
+            int dropAmt = isGuardian ? (6 + biome.Index) : (2 + biome.Index / 4);
+            enemy.ConfigureForBiome(biome.Index, isGuardian, visual, telegraph.transform, biome.StoneId, biome.StoneColor, dropAmt, isRanged: true);
+            return enemy;
+        }
+
         private EnemyAI SpawnBiomeEnemy(Transform parent, Vector3 pos, BiomeSpec biome, bool isGuardian, bool isRanged = false)
         {
+            EnsureRunicAltarMeshes();
+
+            int tribe = GetEnemyTribeForBiome(biome.Index);
             string prefix = isGuardian ? "Guardian" : (isRanged ? "Caster" : "Roamer");
             var go = new GameObject($"{prefix}_B{biome.Index + 1}");
             go.transform.SetParent(parent, true);
             go.transform.position = pos;
 
-            float scale = isGuardian ? 1.48f : (isRanged ? 0.96f : 1.0f);
+            // Tribe-distinct body proportions (bulky frost/lava, slender crystal/desert, hunched swamp)
+            float tribeScale = tribe switch
+            {
+                3 or 6 => 1.12f, // Frost Giant / Fire Demon
+                8 => 1.14f,      // Bulky Warrior Panda Monk
+                2 or 5 => 1.04f, // Tall Crystal / Anubis
+                4 => 0.96f,      // Compact Swamp Stalker
+                _ => 1.0f
+            };
+            float scale = (isGuardian ? 1.46f : (isRanged ? 1.00f : 1.04f)) * tribeScale;
 
             var col = go.AddComponent<CapsuleCollider>();
-            col.center = new Vector3(0f, 1.0f * scale, 0f);
-            col.radius = 0.65f * scale;
-            col.height = 2.0f * scale;
+            col.center = new Vector3(0f, 1.05f * scale, 0f);
+            col.radius = 0.62f * scale;
+            col.height = 2.1f * scale;
 
             var visual = new GameObject("Visual").transform;
             visual.SetParent(go.transform, false);
             visual.localScale = Vector3.one * scale;
 
-            int matKey = biome.Index * 4 + (isGuardian ? 2 : (isRanged ? 1 : 0));
-            if (!enemyBodyMatCache.TryGetValue(matKey, out Material bodyMat) || bodyMat == null)
+            // Dedicated Flying Clockwork Brass Owl for Biome 14 (Çark Vadisi)!
+            if (biome.Index == 13)
             {
-                bodyMat = new Material(stoneTemplateMat);
-                Color bodyCol = isGuardian
-                    ? Color.Lerp(biome.StoneColor, new Color(0.18f, 0.08f, 0.22f), 0.55f)
-                    : (isRanged
-                        ? Color.Lerp(biome.StoneColor, new Color(0.14f, 0.22f, 0.44f), 0.52f)
-                        : Color.Lerp(biome.GroundColor, new Color(0.22f, 0.14f, 0.18f), 0.5f));
-                bodyMat.SetColor("_BaseColor", bodyCol);
-                bodyMat.enableInstancing = true;
-                enemyBodyMatCache[matKey] = bodyMat;
+                return BuildClockworkOwlEnemy(go, visual, biome, isGuardian);
             }
 
-            var eyeMat = GetDangerMaterial();
+            int matKey = biome.Index * 12 + (isGuardian ? 6 : (isRanged ? 3 : 0));
+            if (!enemyBodyMatCache.TryGetValue(matKey, out Material skinMat) || skinMat == null)
+            {
+                skinMat = new Material(stoneTemplateMat);
+                Color tribeTint = tribe switch
+                {
+                    0 => new Color(0.24f, 0.34f, 0.18f), // Mossy Forest Bark
+                    1 => new Color(0.42f, 0.16f, 0.18f), // Crimson/Sakura Oni
+                    2 => new Color(0.32f, 0.18f, 0.56f), // Amethyst Crystal
+                    3 => new Color(0.46f, 0.68f, 0.86f), // Frost Ice
+                    4 => new Color(0.22f, 0.38f, 0.16f), // Toxic Swamp
+                    5 => new Color(0.72f, 0.56f, 0.32f), // Desert Sandstone
+                    6 => new Color(0.14f, 0.10f, 0.12f), // Charred Obsidian
+                    8 => new Color(0.95f, 0.94f, 0.90f), // Panda White Fur
+                    9 => new Color(0.84f, 0.64f, 0.22f), // Burnished Automaton Brass
+                    _ => new Color(0.16f, 0.48f, 0.56f), // Abyssal Coral
+                };
+                Color skinCol = (tribe == 8 || tribe == 9) ? tribeTint : Color.Lerp(tribeTint, isGuardian ? biome.StoneColor * 0.72f : biome.GroundColor, 0.32f);
+                skinMat.SetColor("_BaseColor", skinCol);
+                skinMat.enableInstancing = true;
+                enemyBodyMatCache[matKey] = skinMat;
+            }
 
-            CreatePart(PrimitiveType.Capsule, "Body", visual, new Vector3(0f, 0.95f, 0f), new Vector3(0.85f, 0.72f, 0.85f), Vector3.zero, bodyMat);
-            CreatePart(PrimitiveType.Sphere, "Head", visual, new Vector3(0f, 1.65f, 0.08f), new Vector3(0.62f, 0.56f, 0.62f), Vector3.zero, bodyMat);
-            CreatePart(PrimitiveType.Sphere, "EyeL", visual, new Vector3(-0.15f, 1.70f, 0.34f), new Vector3(0.14f, 0.14f, 0.14f), Vector3.zero, eyeMat);
-            CreatePart(PrimitiveType.Sphere, "EyeR", visual, new Vector3(0.15f, 1.70f, 0.34f), new Vector3(0.14f, 0.14f, 0.14f), Vector3.zero, eyeMat);
+            if (!enemyBodyMatCache.TryGetValue(matKey + 1, out Material armorMat) || armorMat == null)
+            {
+                armorMat = new Material(steelMat != null ? steelMat : cliffMat);
+                Color armorTint = tribe switch
+                {
+                    0 => new Color(0.34f, 0.24f, 0.14f), // Hardwood Armor
+                    1 => new Color(0.18f, 0.12f, 0.18f), // Lacquered Samurai Plate
+                    2 => new Color(0.56f, 0.34f, 0.88f), // Crystalline Plate
+                    3 => new Color(0.76f, 0.88f, 0.98f), // Glacier Armor
+                    4 => new Color(0.28f, 0.22f, 0.14f), // Bog Hide
+                    5 => new Color(0.88f, 0.68f, 0.22f), // Burnished Pharaoh Gold
+                    6 => new Color(0.24f, 0.12f, 0.10f), // Volcanic Iron
+                    8 => new Color(0.10f, 0.10f, 0.12f), // Panda Black Fur / Monk Trim
+                    9 => new Color(0.28f, 0.22f, 0.20f), // Riveted Steampunk Iron
+                    _ => new Color(0.88f, 0.38f, 0.44f), // Coral Shell Armor
+                };
+                Color armorCol = (tribe == 8 || tribe == 9) ? armorTint : Color.Lerp(armorTint, biome.StoneColor, 0.22f);
+                if (armorMat.HasProperty("_BaseColor")) armorMat.SetColor("_BaseColor", armorCol);
+                armorMat.enableInstancing = true;
+                enemyBodyMatCache[matKey + 1] = armorMat;
+            }
+
+            if (!enemyBodyMatCache.TryGetValue(matKey + 2, out Material glowMat) || glowMat == null)
+            {
+                glowMat = new Material(GetDangerMaterial());
+                Color eyeCol = tribe switch
+                {
+                    0 => new Color(0.36f, 1.00f, 0.44f), // Emerald Nature Glow
+                    1 => new Color(1.00f, 0.62f, 0.82f), // Sakura/Amber Glow
+                    2 => new Color(0.78f, 0.40f, 1.00f), // Amethyst Glow
+                    3 => new Color(0.32f, 0.92f, 1.00f), // Ice Cyan Glow
+                    4 => new Color(0.58f, 1.00f, 0.18f), // Toxic Acid Lime
+                    5 => new Color(0.18f, 0.94f, 0.84f), // Desert Turquoise
+                    6 => new Color(1.00f, 0.36f, 0.08f), // Molten Magma Orange
+                    8 => new Color(0.32f, 1.00f, 0.48f), // Jade Monk Chi Glow
+                    9 => new Color(1.00f, 0.72f, 0.14f), // Automaton Amber Furnace Glow
+                    _ => new Color(1.00f, 0.46f, 0.68f), // Coral Bioluminescence
+                };
+                if (isGuardian) eyeCol = Color.Lerp(eyeCol, new Color(1.00f, 0.26f, 0.14f), 0.35f);
+                if (glowMat.HasProperty("_BaseColor")) glowMat.SetColor("_BaseColor", eyeCol);
+                if (glowMat.HasProperty("_EmissionColor"))
+                {
+                    glowMat.EnableKeyword("_EMISSION");
+                    glowMat.SetColor("_EmissionColor", eyeCol * 1.6f);
+                }
+                enemyBodyMatCache[matKey + 2] = glowMat;
+            }
+
+            var accentTrim = brassMat != null ? brassMat : armorMat;
+
+            // ── Full Articulated Skeletal Rig ──
+            var hips = new GameObject("Hips").transform;
+            hips.SetParent(visual, false);
+            hips.localPosition = new Vector3(0f, 0.92f, 0f);
+            CreateEnemyPart(PrimitiveType.Cube, "PelvisArmor", hips, Vector3.zero, new Vector3(0.46f, 0.22f, 0.32f), Vector3.zero, armorMat);
+            CreateEnemyPart(PrimitiveType.Cube, "BeltBuckle", hips, new Vector3(0f, 0.02f, 0.16f), new Vector3(0.14f, 0.12f, 0.06f), Vector3.zero, accentTrim);
+
+            float legThick = (tribe == 3 || tribe == 6 || tribe == 8) ? 1.20f : (tribe == 2 ? 0.86f : 1.0f);
+            Transform BuildLeg(string side, float xOff)
+            {
+                var thigh = new GameObject($"Leg{side}").transform;
+                thigh.SetParent(hips, false);
+                thigh.localPosition = new Vector3(xOff, -0.06f, 0f);
+                CreateEnemyPart(PrimitiveType.Capsule, "ThighMesh", thigh, new Vector3(0f, -0.22f, 0f), new Vector3(0.21f * legThick, 0.24f, 0.22f * legThick), Vector3.zero, skinMat);
+                CreateEnemyPart(PrimitiveType.Cube, "KneeGuard", thigh, new Vector3(0f, -0.42f, 0.08f), new Vector3(0.18f * legThick, 0.14f, 0.12f), Vector3.zero, armorMat);
+
+                var shin = new GameObject($"Shin{side}").transform;
+                shin.SetParent(thigh, false);
+                shin.localPosition = new Vector3(0f, -0.44f, 0f);
+                CreateEnemyPart(PrimitiveType.Capsule, "ShinMesh", shin, new Vector3(0f, -0.21f, 0f), new Vector3(0.17f * legThick, 0.23f, 0.18f * legThick), Vector3.zero, armorMat);
+                CreateEnemyPart(PrimitiveType.Cube, "Boot", shin, new Vector3(0f, -0.42f, 0.08f), new Vector3(0.20f * legThick, 0.12f, 0.32f), Vector3.zero, armorMat);
+                return thigh;
+            }
+
+            Transform legL = BuildLeg("L", -0.17f);
+            Transform legR = BuildLeg("R", 0.17f);
+            Transform shinL = legL.Find("ShinL");
+            Transform shinR = legR.Find("ShinR");
+
+            // Torso (Shape varies by tribe: wide Frost/Lava, sleek Crystal/Desert, hunched Swamp)
+            var torso = new GameObject("Torso").transform;
+            torso.SetParent(hips, false);
+            torso.localPosition = new Vector3(0f, 0.10f, 0f);
+
+            float widthMult = (tribe == 3 || tribe == 6 || tribe == 8) ? 1.24f : (tribe == 2 || tribe == 5 ? 0.88f : 1.0f);
+            float chestW = (isGuardian ? 0.68f : (isRanged ? 0.46f : 0.56f)) * widthMult;
+            float chestH = isGuardian ? 0.66f : 0.56f;
+            if (tribe == 8)
+            {
+                // Round chunky white panda belly + black upper chest band + golden monk sash!
+                CreateEnemyPart(PrimitiveType.Sphere, "PandaBelly", torso, new Vector3(0f, 0.26f, 0.05f), new Vector3(chestW * 0.96f, 0.62f, 0.56f), Vector3.zero, skinMat);
+                CreateEnemyPart(PrimitiveType.Cube, "PandaShoulderBand", torso, new Vector3(0f, 0.50f, 0f), new Vector3(chestW * 1.02f, 0.24f, 0.44f), Vector3.zero, armorMat);
+                CreateEnemyPart(PrimitiveType.Cube, "MonkGoldSash", torso, new Vector3(0f, 0.08f, 0.04f), new Vector3(chestW * 0.94f, 0.14f, 0.54f), Vector3.zero, accentTrim);
+                CreateEnemyPart(PrimitiveType.Sphere, "ChiEmblem", torso, new Vector3(0f, 0.08f, 0.30f), new Vector3(0.14f, 0.14f, 0.08f), Vector3.zero, glowMat);
+            }
+            else
+            {
+                CreateEnemyPart(PrimitiveType.Cube, "Abdomen", torso, new Vector3(0f, 0.16f, 0f), new Vector3(chestW * 0.76f, 0.26f, 0.30f), Vector3.zero, skinMat);
+                CreateEnemyPart(PrimitiveType.Cube, "ChestPlate", torso, new Vector3(0f, 0.42f, 0.02f), new Vector3(chestW, chestH * 0.66f, 0.38f), new Vector3(6f, 0f, 0f), armorMat);
+                CreateEnemyPart(PrimitiveType.Sphere, "ChestCore", torso, new Vector3(0f, 0.44f, 0.21f), isGuardian ? new Vector3(0.22f, 0.22f, 0.12f) : new Vector3(0.14f, 0.14f, 0.08f), Vector3.zero, glowMat);
+            }
+
+            if (isRanged)
+            {
+                CreateEnemyPart(PrimitiveType.Cylinder, "RobeMantle", hips, new Vector3(0f, -0.26f, 0f), new Vector3(0.56f, 0.34f, 0.52f), Vector3.zero, armorMat);
+            }
+
+            // Biome-unique Back Features (crystals, ice spikes, lava spines, coral dorsal fin, toxic sacs)
+            switch (tribe)
+            {
+                case 2: // Amethyst Crystal Shards bursting from back
+                    CreateCustomMeshPart("BackCrystalL", torso, sharedAltarCrystalMesh, new Vector3(-0.22f, 0.58f, -0.22f), new Vector3(0.42f, 0.55f, 0.42f), new Vector3(-32f, 0f, 24f), glowMat);
+                    CreateCustomMeshPart("BackCrystalR", torso, sharedAltarCrystalMesh, new Vector3(0.22f, 0.58f, -0.22f), new Vector3(0.42f, 0.55f, 0.42f), new Vector3(-32f, 0f, -24f), glowMat);
+                    break;
+                case 3: // Frost Giant Ice Spikes
+                    CreateCustomMeshPart("IceSpikeC", torso, sharedAltarCrystalMesh, new Vector3(0f, 0.64f, -0.24f), new Vector3(0.48f, 0.72f, 0.48f), new Vector3(-28f, 0f, 0f), armorMat);
+                    break;
+                case 4: // Toxic Swamp glowing acid sacs on back
+                    CreateEnemyPart(PrimitiveType.Sphere, "AcidSacL", torso, new Vector3(-0.18f, 0.52f, -0.22f), new Vector3(0.24f, 0.22f, 0.22f), Vector3.zero, glowMat);
+                    CreateEnemyPart(PrimitiveType.Sphere, "AcidSacR", torso, new Vector3(0.16f, 0.42f, -0.22f), new Vector3(0.18f, 0.18f, 0.18f), Vector3.zero, glowMat);
+                    break;
+                case 6: // Volcanic Demon Molten Back Spines
+                    CreateCustomMeshPart("LavaSpine1", torso, sharedAltarCrystalMesh, new Vector3(0f, 0.58f, -0.22f), new Vector3(0.30f, 0.52f, 0.30f), new Vector3(-42f, 0f, 0f), glowMat);
+                    CreateCustomMeshPart("LavaSpine2", torso, sharedAltarCrystalMesh, new Vector3(0f, 0.34f, -0.20f), new Vector3(0.24f, 0.42f, 0.24f), new Vector3(-50f, 0f, 0f), glowMat);
+                    break;
+                case 7: // Coral Abyssal Dorsal Fin
+                    CreateEnemyPart(PrimitiveType.Cube, "CoralFin", torso, new Vector3(0f, 0.50f, -0.25f), new Vector3(0.08f, 0.54f, 0.32f), new Vector3(-18f, 0f, 0f), glowMat);
+                    break;
+                case 9: // Steampunk Automaton: Spinning Golden Wind-Up Key on Back!
+                {
+                    var keyPivot = new GameObject("WindUpKeyPivot").transform;
+                    keyPivot.SetParent(torso, false);
+                    keyPivot.localPosition = new Vector3(0f, 0.44f, -0.24f);
+                    CreateEnemyPart(PrimitiveType.Cylinder, "KeyShaft", keyPivot, new Vector3(0f, 0f, -0.14f), new Vector3(0.06f, 0.16f, 0.06f), new Vector3(90f, 0f, 0f), accentTrim);
+                    CreateEnemyPart(PrimitiveType.Cylinder, "KeyBowL", keyPivot, new Vector3(-0.14f, 0f, -0.32f), new Vector3(0.22f, 0.04f, 0.22f), new Vector3(90f, 0f, 0f), accentTrim);
+                    CreateEnemyPart(PrimitiveType.Cylinder, "KeyBowR", keyPivot, new Vector3(0.14f, 0f, -0.32f), new Vector3(0.22f, 0.04f, 0.22f), new Vector3(90f, 0f, 0f), accentTrim);
+                    var spin = keyPivot.gameObject.AddComponent<ClockworkSpin>();
+                    spin.Axis = Vector3.forward;
+                    spin.DegreesPerSecond = 85f;
+                    break;
+                }
+            }
+
+            // Head (Sculpted helm/jaw + biome-unique headgear!)
+            var head = new GameObject("Head").transform;
+            head.SetParent(torso, false);
+            head.localPosition = new Vector3(0f, 0.68f, 0.04f);
+            CreateEnemyPart(PrimitiveType.Sphere, "Cranium", head, new Vector3(0f, 0.18f, 0f), new Vector3(0.38f, 0.38f, 0.40f), Vector3.zero, skinMat);
+            CreateEnemyPart(PrimitiveType.Cube, "Jaw", head, new Vector3(0f, 0.05f, 0.09f), new Vector3(0.26f, 0.14f, 0.26f), Vector3.zero, skinMat);
+            CreateEnemyPart(PrimitiveType.Sphere, "EyeL", head, new Vector3(-0.10f, 0.19f, 0.19f), new Vector3(0.085f, 0.055f, 0.06f), new Vector3(0f, 0f, -12f), glowMat);
+            CreateEnemyPart(PrimitiveType.Sphere, "EyeR", head, new Vector3(0.10f, 0.19f, 0.19f), new Vector3(0.085f, 0.055f, 0.06f), new Vector3(0f, 0f, 12f), glowMat);
+
+            // Biome-unique Headgear / Horns / Hats!
+            switch (tribe)
+            {
+                case 0: // Forest Stag Antlers
+                    CreateEnemyPart(PrimitiveType.Cube, "AntlerL1", head, new Vector3(-0.20f, 0.42f, 0f), new Vector3(0.07f, 0.34f, 0.07f), new Vector3(-10f, 0f, 34f), accentTrim);
+                    CreateEnemyPart(PrimitiveType.Cube, "AntlerL2", head, new Vector3(-0.34f, 0.54f, 0.04f), new Vector3(0.05f, 0.22f, 0.05f), new Vector3(12f, 0f, -14f), accentTrim);
+                    CreateEnemyPart(PrimitiveType.Cube, "AntlerR1", head, new Vector3(0.20f, 0.42f, 0f), new Vector3(0.07f, 0.34f, 0.07f), new Vector3(-10f, 0f, -34f), accentTrim);
+                    CreateEnemyPart(PrimitiveType.Cube, "AntlerR2", head, new Vector3(0.34f, 0.54f, 0.04f), new Vector3(0.05f, 0.22f, 0.05f), new Vector3(12f, 0f, 14f), accentTrim);
+                    break;
+                case 1: // Samurai / Sakura Wide Kasa Conical Hat + Gold Crescent
+                    CreateCustomMeshPart("SamuraiHat", head, sharedAltarOctaDaisMesh, new Vector3(0f, 0.38f, 0f), new Vector3(0.54f, 0.16f, 0.54f), Vector3.zero, armorMat);
+                    CreateEnemyPart(PrimitiveType.Cube, "SamuraiCrest", head, new Vector3(0f, 0.48f, 0.18f), new Vector3(0.34f, 0.10f, 0.05f), new Vector3(0f, 0f, 12f), accentTrim);
+                    break;
+                case 2: // Floating Crystal Crown
+                    CreateCustomMeshPart("CrystalCrownC", head, sharedAltarCrystalMesh, new Vector3(0f, 0.50f, 0f), new Vector3(0.32f, 0.48f, 0.32f), Vector3.zero, glowMat);
+                    CreateCustomMeshPart("CrystalCrownL", head, sharedAltarCrystalMesh, new Vector3(-0.18f, 0.42f, 0f), new Vector3(0.22f, 0.34f, 0.22f), new Vector3(0f, 0f, 26f), glowMat);
+                    CreateCustomMeshPart("CrystalCrownR", head, sharedAltarCrystalMesh, new Vector3(0.18f, 0.42f, 0f), new Vector3(0.22f, 0.34f, 0.22f), new Vector3(0f, 0f, -26f), glowMat);
+                    break;
+                case 3: // Frost Giant Jagged Ice Crown
+                    CreateEnemyPart(PrimitiveType.Cube, "FrostBrow", head, new Vector3(0f, 0.28f, 0.06f), new Vector3(0.44f, 0.14f, 0.40f), Vector3.zero, armorMat);
+                    CreateCustomMeshPart("IceHornL", head, sharedAltarCrystalMesh, new Vector3(-0.20f, 0.46f, 0f), new Vector3(0.26f, 0.44f, 0.26f), new Vector3(0f, 0f, 24f), glowMat);
+                    CreateCustomMeshPart("IceHornR", head, sharedAltarCrystalMesh, new Vector3(0.20f, 0.46f, 0f), new Vector3(0.26f, 0.44f, 0.26f), new Vector3(0f, 0f, -24f), glowMat);
+                    break;
+                case 4: // Swamp / Acid Giant Glowing Mushroom Cap
+                    CreateEnemyPart(PrimitiveType.Sphere, "MushroomCap", head, new Vector3(0f, 0.38f, 0f), new Vector3(0.76f, 0.32f, 0.76f), Vector3.zero, armorMat);
+                    CreateEnemyPart(PrimitiveType.Sphere, "CapSpot1", head, new Vector3(-0.18f, 0.48f, 0.14f), new Vector3(0.14f, 0.08f, 0.14f), Vector3.zero, glowMat);
+                    CreateEnemyPart(PrimitiveType.Sphere, "CapSpot2", head, new Vector3(0.20f, 0.46f, -0.10f), new Vector3(0.16f, 0.08f, 0.16f), Vector3.zero, glowMat);
+                    break;
+                case 5: // Desert Anubis Tall Jackal Ears + Gold Nemes
+                    CreateEnemyPart(PrimitiveType.Cube, "JackalEarL", head, new Vector3(-0.14f, 0.48f, -0.02f), new Vector3(0.10f, 0.36f, 0.12f), new Vector3(8f, 0f, 12f), armorMat);
+                    CreateEnemyPart(PrimitiveType.Cube, "JackalEarR", head, new Vector3(0.14f, 0.48f, -0.02f), new Vector3(0.10f, 0.36f, 0.12f), new Vector3(8f, 0f, -12f), armorMat);
+                    CreateEnemyPart(PrimitiveType.Cube, "NemesHood", head, new Vector3(0f, 0.18f, -0.10f), new Vector3(0.56f, 0.34f, 0.22f), Vector3.zero, accentTrim);
+                    break;
+                case 6: // Volcanic Demon Swept Curved Fiery Horns
+                    CreateEnemyPart(PrimitiveType.Cube, "DemonHornL1", head, new Vector3(-0.22f, 0.36f, 0f), new Vector3(0.11f, 0.28f, 0.11f), new Vector3(-24f, 0f, 42f), armorMat);
+                    CreateEnemyPart(PrimitiveType.Cube, "DemonHornL2", head, new Vector3(-0.34f, 0.56f, -0.08f), new Vector3(0.08f, 0.32f, 0.08f), new Vector3(16f, 0f, 14f), glowMat);
+                    CreateEnemyPart(PrimitiveType.Cube, "DemonHornR1", head, new Vector3(0.22f, 0.36f, 0f), new Vector3(0.11f, 0.28f, 0.11f), new Vector3(-24f, 0f, -42f), armorMat);
+                    CreateEnemyPart(PrimitiveType.Cube, "DemonHornR2", head, new Vector3(0.34f, 0.56f, -0.08f), new Vector3(0.08f, 0.32f, 0.08f), new Vector3(16f, 0f, -14f), glowMat);
+                    break;
+                case 8: // Warrior Panda Monk: round black ears, eye patches, snout + woven bamboo hat on Boss/Caster!
+                    CreateEnemyPart(PrimitiveType.Sphere, "PandaEarL", head, new Vector3(-0.18f, 0.36f, -0.02f), new Vector3(0.15f, 0.15f, 0.10f), Vector3.zero, armorMat);
+                    CreateEnemyPart(PrimitiveType.Sphere, "PandaEarR", head, new Vector3(0.18f, 0.36f, -0.02f), new Vector3(0.15f, 0.15f, 0.10f), Vector3.zero, armorMat);
+                    CreateEnemyPart(PrimitiveType.Sphere, "EyePatchL", head, new Vector3(-0.10f, 0.19f, 0.16f), new Vector3(0.14f, 0.11f, 0.06f), new Vector3(0f, 0f, -16f), armorMat);
+                    CreateEnemyPart(PrimitiveType.Sphere, "EyePatchR", head, new Vector3(0.10f, 0.19f, 0.16f), new Vector3(0.14f, 0.11f, 0.06f), new Vector3(0f, 0f, 16f), armorMat);
+                    CreateEnemyPart(PrimitiveType.Sphere, "PandaNose", head, new Vector3(0f, 0.11f, 0.23f), new Vector3(0.09f, 0.065f, 0.065f), Vector3.zero, armorMat);
+                    if (isGuardian || isRanged)
+                    {
+                        CreateCustomMeshPart("BambooMonkHat", head, sharedAltarOctaDaisMesh, new Vector3(0f, 0.42f, 0f), new Vector3(0.56f, 0.16f, 0.56f), Vector3.zero, accentTrim);
+                    }
+                    break;
+                case 9: // Steampunk Automaton: Riveted Brass Boiler Helm + Steam Smokestack + Glowing Visor!
+                    CreateEnemyPart(PrimitiveType.Cylinder, "BoilerHelm", head, new Vector3(0f, 0.26f, 0f), new Vector3(0.42f, 0.22f, 0.42f), Vector3.zero, armorMat);
+                    CreateEnemyPart(PrimitiveType.Cylinder, "SteamStack", head, new Vector3(0.14f, 0.50f, -0.06f), new Vector3(0.09f, 0.18f, 0.09f), Vector3.zero, accentTrim);
+                    CreateEnemyPart(PrimitiveType.Cube, "BrassVisor", head, new Vector3(0f, 0.19f, 0.20f), new Vector3(0.32f, 0.09f, 0.08f), Vector3.zero, glowMat);
+                    break;
+                default: // Coral Abyssal Fin Crest
+                    CreateEnemyPart(PrimitiveType.Cube, "CoralCrestC", head, new Vector3(0f, 0.42f, -0.02f), new Vector3(0.08f, 0.28f, 0.42f), Vector3.zero, glowMat);
+                    CreateEnemyPart(PrimitiveType.Cube, "CoralFinL", head, new Vector3(-0.24f, 0.24f, -0.02f), new Vector3(0.18f, 0.22f, 0.06f), new Vector3(0f, 25f, 18f), armorMat);
+                    CreateEnemyPart(PrimitiveType.Cube, "CoralFinR", head, new Vector3(0.24f, 0.24f, -0.02f), new Vector3(0.18f, 0.22f, 0.06f), new Vector3(0f, -25f, -18f), armorMat);
+                    break;
+            }
 
             if (isGuardian)
             {
-                CreatePart(PrimitiveType.Cube, "CrownHornL", visual, new Vector3(-0.28f, 2.05f, 0f), new Vector3(0.16f, 0.45f, 0.16f), new Vector3(0f, 0f, 18f), eyeMat);
-                CreatePart(PrimitiveType.Cube, "CrownHornR", visual, new Vector3(0.28f, 2.05f, 0f), new Vector3(0.16f, 0.45f, 0.16f), new Vector3(0f, 0f, -18f), eyeMat);
-            }
-            else if (isRanged)
-            {
-                // Distinct floating mage crystal & shoulder pauldrons so ranged enemies are immediately readable
-                CreatePart(PrimitiveType.Cube, "CasterOrb", visual, new Vector3(0f, 2.25f, 0f), new Vector3(0.24f, 0.24f, 0.24f), new Vector3(45f, 45f, 0f), eyeMat);
-                CreatePart(PrimitiveType.Sphere, "ShoulderL", visual, new Vector3(-0.52f, 1.28f, 0f), new Vector3(0.26f, 0.26f, 0.26f), Vector3.zero, eyeMat);
-                CreatePart(PrimitiveType.Sphere, "ShoulderR", visual, new Vector3(0.52f, 1.28f, 0f), new Vector3(0.26f, 0.26f, 0.26f), Vector3.zero, eyeMat);
+                // Extra Boss Crown Halo above headgear so Guardians always stand out
+                CreateCustomMeshPart("BossCrownRing", head, sharedAltarHaloRingMesh, new Vector3(0f, 0.62f, 0f), new Vector3(0.38f, 0.38f, 0.38f), Vector3.zero, glowMat);
             }
 
+            // Arms (Shoulder Pauldron -> UpperArm -> Forearm -> Hand/Weapon)
+            float shX = chestW * 0.5f + 0.11f;
+            Transform BuildArm(string side, float xOff)
+            {
+                var arm = new GameObject($"Arm{side}").transform;
+                arm.SetParent(torso, false);
+                arm.localPosition = new Vector3(xOff, 0.56f, 0f);
+                CreateEnemyPart(PrimitiveType.Sphere, "Pauldron", arm, Vector3.zero, isGuardian ? new Vector3(0.34f, 0.30f, 0.34f) : new Vector3(0.24f * widthMult, 0.22f, 0.24f), Vector3.zero, armorMat);
+                CreateEnemyPart(PrimitiveType.Capsule, "UpperArm", arm, new Vector3(0f, -0.19f, 0f), new Vector3(0.16f * legThick, 0.19f, 0.16f * legThick), Vector3.zero, skinMat);
+
+                var forearm = new GameObject($"Forearm{side}").transform;
+                forearm.SetParent(arm, false);
+                forearm.localPosition = new Vector3(0f, -0.36f, 0f);
+                CreateEnemyPart(PrimitiveType.Capsule, "ForearmMesh", forearm, new Vector3(0f, -0.17f, 0f), new Vector3(0.14f * legThick, 0.18f, 0.14f * legThick), Vector3.zero, armorMat);
+                CreateEnemyPart(PrimitiveType.Sphere, "Gauntlet", forearm, new Vector3(0f, -0.35f, 0f), new Vector3(0.16f, 0.16f, 0.16f), Vector3.zero, armorMat);
+                return arm;
+            }
+
+            Transform armL = BuildArm("L", -shX);
+            Transform armR = BuildArm("R", shX);
+            Transform forearmL = armL.Find("ForearmL");
+            Transform forearmR = armR.Find("ForearmR");
+
+            // Biome-unique Weapons & Accents!
+            Transform floatingAccent = null;
+            if (isRanged)
+            {
+                CreateEnemyPart(PrimitiveType.Cylinder, "StaffShaft", forearmR, new Vector3(0f, -0.32f, 0.42f), new Vector3(0.06f, 0.78f, 0.06f), new Vector3(72f, 0f, 0f), accentTrim);
+                var orb = CreateCustomMeshPart("StaffOrb", forearmR, sharedAltarCrystalMesh, new Vector3(0f, -0.05f, 1.18f), new Vector3(0.36f, 0.36f, 0.36f), Vector3.zero, glowMat);
+                floatingAccent = orb.transform;
+            }
+            else
+            {
+                float wScale = isGuardian ? 1.28f : 1.0f;
+                switch (tribe)
+                {
+                    case 0: // Heavy Forest War-Club
+                        CreateEnemyPart(PrimitiveType.Cylinder, "ClubHandle", forearmR, new Vector3(0f, -0.32f, 0.42f * wScale), new Vector3(0.07f, 0.56f * wScale, 0.07f), new Vector3(85f, 0f, 0f), armorMat);
+                        CreateEnemyPart(PrimitiveType.Sphere, "ClubHead", forearmR, new Vector3(0f, -0.30f, 0.88f * wScale), new Vector3(0.28f * wScale, 0.28f * wScale, 0.34f * wScale), Vector3.zero, skinMat);
+                        break;
+                    case 1: // Curved Katana Blade
+                        CreateEnemyPart(PrimitiveType.Cylinder, "KatanaHilt", forearmR, new Vector3(0f, -0.34f, 0.14f), new Vector3(0.05f, 0.22f, 0.05f), new Vector3(85f, 0f, 0f), accentTrim);
+                        CreateEnemyPart(PrimitiveType.Cube, "KatanaBlade", forearmR, new Vector3(0f, -0.32f, 0.68f * wScale), new Vector3(0.04f, 0.10f, 0.92f * wScale), Vector3.zero, glowMat);
+                        break;
+                    case 2: // Faceted Crystal Spear
+                        CreateEnemyPart(PrimitiveType.Cylinder, "SpearShaft", forearmR, new Vector3(0f, -0.32f, 0.48f * wScale), new Vector3(0.05f, 0.74f * wScale, 0.05f), new Vector3(85f, 0f, 0f), armorMat);
+                        CreateCustomMeshPart("SpearTip", forearmR, sharedAltarCrystalMesh, new Vector3(0f, -0.28f, 1.18f * wScale), new Vector3(0.30f * wScale, 0.52f * wScale, 0.30f * wScale), new Vector3(85f, 0f, 0f), glowMat);
+                        break;
+                    case 3: // Giant Frost War-Hammer
+                        CreateEnemyPart(PrimitiveType.Cylinder, "HammerHaft", forearmR, new Vector3(0f, -0.32f, 0.46f * wScale), new Vector3(0.07f, 0.62f * wScale, 0.07f), new Vector3(85f, 0f, 0f), accentTrim);
+                        CreateEnemyPart(PrimitiveType.Cube, "HammerHead", forearmR, new Vector3(0f, -0.28f, 0.98f * wScale), new Vector3(0.46f * wScale, 0.32f * wScale, 0.32f * wScale), Vector3.zero, armorMat);
+                        break;
+                    case 4: // Barbed Bone Scythe
+                        CreateEnemyPart(PrimitiveType.Cylinder, "ScytheHaft", forearmR, new Vector3(0f, -0.32f, 0.50f * wScale), new Vector3(0.055f, 0.72f * wScale, 0.055f), new Vector3(85f, 0f, 0f), armorMat);
+                        CreateEnemyPart(PrimitiveType.Cube, "ScytheBlade", forearmR, new Vector3(-0.26f * wScale, -0.26f, 1.06f * wScale), new Vector3(0.54f * wScale, 0.08f, 0.16f), new Vector3(0f, 22f, 0f), glowMat);
+                        break;
+                    case 5: // Golden Khopesh Sickle-Sword
+                        CreateEnemyPart(PrimitiveType.Cylinder, "KhopeshHilt", forearmR, new Vector3(0f, -0.34f, 0.14f), new Vector3(0.055f, 0.22f, 0.055f), new Vector3(85f, 0f, 0f), accentTrim);
+                        CreateEnemyPart(PrimitiveType.Cube, "KhopeshBase", forearmR, new Vector3(0f, -0.32f, 0.48f * wScale), new Vector3(0.05f, 0.14f, 0.46f * wScale), Vector3.zero, accentTrim);
+                        CreateEnemyPart(PrimitiveType.Cube, "KhopeshHook", forearmR, new Vector3(0f, -0.24f, 0.80f * wScale), new Vector3(0.05f, 0.16f, 0.38f * wScale), new Vector3(-28f, 0f, 0f), glowMat);
+                        break;
+                    case 6: // Flaming Obsidian Greatsword
+                        CreateEnemyPart(PrimitiveType.Cylinder, "FireHilt", forearmR, new Vector3(0f, -0.34f, 0.16f), new Vector3(0.06f, 0.26f, 0.06f), new Vector3(85f, 0f, 0f), armorMat);
+                        CreateEnemyPart(PrimitiveType.Cube, "FireGuard", forearmR, new Vector3(0f, -0.34f, 0.30f), new Vector3(0.36f, 0.08f, 0.08f), Vector3.zero, accentTrim);
+                        CreateEnemyPart(PrimitiveType.Cube, "FireBlade", forearmR, new Vector3(0f, -0.32f, 0.78f * wScale), new Vector3(0.06f, 0.20f, 0.94f * wScale), Vector3.zero, glowMat);
+                        break;
+                    case 8: // Thick Segmented Emerald Bamboo Bo Staff with Golden End-Caps!
+                        CreateEnemyPart(PrimitiveType.Cylinder, "BambooBoStaff", forearmR, new Vector3(0f, -0.32f, 0.32f * wScale), new Vector3(0.085f, 0.96f * wScale, 0.085f), new Vector3(85f, 0f, 0f), glowMat);
+                        CreateEnemyPart(PrimitiveType.Cylinder, "StaffCapFront", forearmR, new Vector3(0f, -0.26f, 1.26f * wScale), new Vector3(0.105f, 0.08f, 0.105f), new Vector3(85f, 0f, 0f), accentTrim);
+                        CreateEnemyPart(PrimitiveType.Cylinder, "StaffCapBack", forearmR, new Vector3(0f, -0.38f, -0.62f * wScale), new Vector3(0.105f, 0.08f, 0.105f), new Vector3(85f, 0f, 0f), accentTrim);
+                        break;
+                    case 9: // Steampunk Brass Cog-Wrench Hammer!
+                        CreateEnemyPart(PrimitiveType.Cylinder, "WrenchShaft", forearmR, new Vector3(0f, -0.32f, 0.48f * wScale), new Vector3(0.07f, 0.66f * wScale, 0.07f), new Vector3(85f, 0f, 0f), armorMat);
+                        CreateEnemyPart(PrimitiveType.Cylinder, "CogMaceHead", forearmR, new Vector3(0f, -0.28f, 1.05f * wScale), new Vector3(0.42f * wScale, 0.12f, 0.42f * wScale), new Vector3(0f, 0f, 90f), accentTrim);
+                        CreateEnemyPart(PrimitiveType.Sphere, "MaceCoreGlow", forearmR, new Vector3(0f, -0.28f, 1.05f * wScale), new Vector3(0.22f * wScale, 0.22f * wScale, 0.22f * wScale), Vector3.zero, glowMat);
+                        break;
+                    default: // Three-Pronged Abyssal Trident
+                        CreateEnemyPart(PrimitiveType.Cylinder, "TridentShaft", forearmR, new Vector3(0f, -0.32f, 0.50f * wScale), new Vector3(0.05f, 0.76f * wScale, 0.05f), new Vector3(85f, 0f, 0f), accentTrim);
+                        CreateEnemyPart(PrimitiveType.Cube, "TridentBar", forearmR, new Vector3(0f, -0.28f, 1.05f * wScale), new Vector3(0.38f * wScale, 0.07f, 0.07f), Vector3.zero, glowMat);
+                        CreateEnemyPart(PrimitiveType.Cube, "ProngC", forearmR, new Vector3(0f, -0.28f, 1.24f * wScale), new Vector3(0.06f, 0.06f, 0.38f * wScale), Vector3.zero, glowMat);
+                        CreateEnemyPart(PrimitiveType.Cube, "ProngL", forearmR, new Vector3(-0.16f * wScale, -0.28f, 1.20f * wScale), new Vector3(0.05f, 0.05f, 0.28f * wScale), Vector3.zero, glowMat);
+                        CreateEnemyPart(PrimitiveType.Cube, "ProngR", forearmR, new Vector3(0.16f * wScale, -0.28f, 1.20f * wScale), new Vector3(0.05f, 0.05f, 0.28f * wScale), Vector3.zero, glowMat);
+                        break;
+                }
+
+                if (isGuardian)
+                {
+                    CreateEnemyPart(PrimitiveType.Cylinder, "BossShield", forearmL, new Vector3(-0.10f, -0.26f, 0.08f), new Vector3(0.50f, 0.06f, 0.50f), new Vector3(0f, 0f, 90f), armorMat);
+                }
+            }
+
+            // Attach procedural skeletal animator
+            var anim = visual.gameObject.AddComponent<EnemyProceduralAnimator>();
+            anim.Hips = hips;
+            anim.Torso = torso;
+            anim.Head = head;
+            anim.ArmL = armL;
+            anim.ForearmL = forearmL;
+            anim.ArmR = armR;
+            anim.ForearmR = forearmR;
+            anim.LegL = legL;
+            anim.ShinL = shinL;
+            anim.LegR = legR;
+            anim.ShinR = shinR;
+            anim.FloatingAccent = floatingAccent;
+            anim.Configure(caster: isRanged, guardian: isGuardian);
+
             // Ground telegraph ring shown before strike
-            var telegraph = CreatePart(PrimitiveType.Cylinder, "TelegraphRing", go.transform, new Vector3(0f, 0.06f, 0f), new Vector3(1f, 0.05f, 1f), Vector3.zero, eyeMat);
+            var telegraph = CreatePart(PrimitiveType.Cylinder, "TelegraphRing", go.transform, new Vector3(0f, 0.06f, 0f), new Vector3(1f, 0.05f, 1f), Vector3.zero, GetDangerMaterial());
             telegraph.SetActive(false);
 
             var enemy = go.AddComponent<EnemyAI>();
@@ -6417,6 +7732,62 @@ namespace LittleStorm.World
             }
         }
 
+        private static string GetBridgePrefabNameForBiome(int biomeIndex, out Color glowCol, out Color biomeTint)
+        {
+            biomeTint = Color.white;
+            switch (biomeIndex)
+            {
+                case 0:  // Biome 1: Forest Vine & Wildflower Log Bridge
+                case 10: // Biome 11: Nordic Pine Forest
+                case 12: // Biome 13: Lavender Meadow
+                    glowCol = new Color(1.00f, 0.84f, 0.42f);
+                    return "Bridge_01_ForestVine";
+                case 1:  // Biome 2: Autumn Maple
+                case 2:  // Biome 3: Sakura Blossom Japanese Taiko-bashi
+                    glowCol = new Color(1.00f, 0.84f, 0.50f);
+                    return "Bridge_02_SakuraJapanese";
+                case 3:  // Biome 4: Floating Amethyst Crystal Cluster Bridge
+                    glowCol = new Color(0.82f, 0.50f, 1.00f);
+                    return "Bridge_03_CrystalFloat";
+                case 4:  // Biome 5: Frozen Glacier Icicle Bridge
+                    glowCol = new Color(0.38f, 0.92f, 1.00f);
+                    return "Bridge_04_FrozenIce";
+                case 5:  // Biome 6: Misty Mossy Swamp Mushroom Bridge
+                    glowCol = new Color(0.76f, 1.00f, 0.34f);
+                    return "Bridge_05_SwampMushroom";
+                case 6:  // Biome 7: Candy Wafer & Lollipop Bridge
+                    glowCol = new Color(1.00f, 0.86f, 0.38f);
+                    return "Bridge_06_CandyWafer";
+                case 7:  // Biome 8: Desert Pharaoh Torch & Gold Bridge
+                    glowCol = new Color(1.00f, 0.62f, 0.14f);
+                    return "Bridge_07_DesertPharaoh";
+                case 8:  // Biome 9: Acid Valley Ribcage Bone Bridge
+                    glowCol = new Color(0.54f, 1.00f, 0.16f);
+                    return "Bridge_08_AcidBone";
+                case 9:  // Biome 10: Lava Obsidian & Forged Iron Chain Bridge
+                    glowCol = new Color(1.00f, 0.42f, 0.08f);
+                    return "Bridge_09_LavaObsidian";
+                case 11: // Biome 12: Coral Reef & Sea-Pearl Bridge
+                    glowCol = new Color(0.36f, 0.98f, 0.90f);
+                    return "Bridge_10_CoralReef";
+                default:
+                    glowCol = Color.HSVToRGB(Mathf.Repeat(biomeIndex * 0.17f, 1f), 0.78f, 1f);
+                    return (biomeIndex % 10) switch
+                    {
+                        0 => "Bridge_01_ForestVine",
+                        1 => "Bridge_02_SakuraJapanese",
+                        2 => "Bridge_03_CrystalFloat",
+                        3 => "Bridge_04_FrozenIce",
+                        4 => "Bridge_05_SwampMushroom",
+                        5 => "Bridge_06_CandyWafer",
+                        6 => "Bridge_07_DesertPharaoh",
+                        7 => "Bridge_08_AcidBone",
+                        8 => "Bridge_09_LavaObsidian",
+                        _ => "Bridge_10_CoralReef"
+                    };
+            }
+        }
+
         private void SpawnBiomeArchBridge(
             Transform parent,
             Vector3 startEdgeMid,
@@ -6440,288 +7811,85 @@ namespace LittleStorm.World
             bridgeRoot.transform.position = midPos;
             bridgeRoot.transform.rotation = Quaternion.LookRotation(forward, Vector3.up);
 
-            // Biome-themed stone & warm timber bridge materials
-            GroundTextureStyle style = ProceduralGroundTextureFactory.GetStyleForBiome(targetBiome);
-            Material deckMat = mats.stone;
-            Material archTrimMat = (style == GroundTextureStyle.LavaBasalt || style == GroundTextureStyle.SwampMoss)
-                ? cliffMat
-                : new Material(mats.stone);
-            if (archTrimMat != cliffMat)
-            {
-                archTrimMat.SetColor("_BaseColor", Color.Lerp(targetBiome.StoneColor, targetBiome.GroundColor, 0.32f) * 0.80f);
-            }
-
-            Material plankMatA = new Material(mats.bark != null ? mats.bark : mats.stone);
-            plankMatA.SetColor("_BaseColor", new Color(0.56f, 0.36f, 0.19f));
-            Material plankMatB = new Material(plankMatA);
-            plankMatB.SetColor("_BaseColor", new Color(0.48f, 0.30f, 0.15f));
-
-            Material accentMat = new Material(mats.foliage);
-            accentMat.SetColor("_BaseColor", Color.Lerp(targetBiome.GroundColor, targetBiome.FoliageColor, 0.60f));
-
-            var lanternMat = new Material(towerGlowMat != null ? towerGlowMat : mats.foliage);
-            Color glowCol = GetBiomeSignatureLightColor(targetBiome);
-            lanternMat.SetColor("_BaseColor", glowCol);
-            if (lanternMat.HasProperty("_EmissionColor"))
-            {
-                lanternMat.EnableKeyword("_EMISSION");
-                lanternMat.SetColor("_EmissionColor", glowCol * 1.25f);
-            }
-
-            float bridgeWidth = 5.6f;
-            float overlap = 0.65f; // Clean junction at parcel rims — avoids coplanar Z-fighting with island ground
+            float bridgeWidth = 5.0f;
+            float overlap = 0.65f;
             float totalSpan = horizLen + overlap * 2f;
             float slopeLen = Mathf.Sqrt(totalSpan * totalSpan + deltaY * deltaY);
             float pitchDeg = -Mathf.Atan2(deltaY, totalSpan) * Mathf.Rad2Deg;
 
-            Material timberMat = mats.bark != null ? mats.bark : archTrimMat;
-            Material metalMat = brassMat != null ? brassMat : archTrimMat;
-
-            // 1. Walkable bridge deck raised cleanly (+0.05m above parcel top to eliminate all Z-fighting!)
             const float deckTopY = 0.055f;
             var deckPivot = new GameObject("BridgeDeckPivot").transform;
             deckPivot.SetParent(bridgeRoot.transform, false);
             deckPivot.localRotation = Quaternion.Euler(pitchDeg, 0f, 0f);
 
-            var deckGo = CreatePart(PrimitiveType.Cube, "StoneDeck", deckPivot, new Vector3(0f, deckTopY - 0.22f, 0f), new Vector3(bridgeWidth, 0.44f, slopeLen), Vector3.zero, deckMat);
-            var deckCol = deckGo.AddComponent<BoxCollider>();
-            // Slightly extend collider along Z so walking onto/off the bridge is butter-smooth
-            deckCol.size = new Vector3(1.0f, 1.0f, (slopeLen + 0.9f) / Mathf.Max(0.1f, slopeLen));
+            // 1. Smooth Invisible Walkable Deck Collider + Side Safety Barriers (zero snagging!)
+            var colGo = new GameObject("BridgeWalkCollider");
+            colGo.transform.SetParent(deckPivot, false);
+            colGo.transform.localPosition = new Vector3(0f, deckTopY - 0.12f, 0f);
+            var walkCol = colGo.AddComponent<BoxCollider>();
+            walkCol.size = new Vector3(bridgeWidth, 0.34f, slopeLen + 0.9f);
 
-            // Gentle beveled stone entry threshold ramps at both ends (zero Z-fighting, clean step onto grass)
-            for (int end = -1; end <= 1; end += 2)
-            {
-                float rz = end * (slopeLen * 0.5f + 0.34f);
-                CreatePart(
-                    PrimitiveType.Cube,
-                    $"EntryThreshold_{end}",
-                    deckPivot,
-                    new Vector3(0f, deckTopY - 0.055f, rz),
-                    new Vector3(bridgeWidth - 0.16f, 0.08f, 0.72f),
-                    new Vector3(end * 4.5f, 0f, 0f),
-                    archTrimMat);
-            }
-
-            // Warm handcrafted wooden walkway planks sitting cleanly ABOVE StoneDeck (no coplanar faces)
-            int plankCount = Mathf.Max(8, Mathf.RoundToInt(slopeLen / 0.85f));
-            float plankAreaLen = slopeLen - 0.45f;
-            float plankStep = plankAreaLen / plankCount;
-            for (int s = 0; s < plankCount; s++)
-            {
-                float sz = -plankAreaLen * 0.5f + (s + 0.5f) * plankStep;
-                Material pMat = (s % 2 == 0) ? plankMatA : plankMatB;
-                CreatePart(
-                    PrimitiveType.Cube,
-                    $"WoodPlank_{s}",
-                    deckPivot,
-                    new Vector3(0f, deckTopY + 0.024f, sz),
-                    new Vector3(bridgeWidth - 0.62f, 0.045f, plankStep * 0.82f),
-                    Vector3.zero,
-                    pMat);
-
-                // Brass/iron plank rivets near both side edges on every other plank
-                if (s % 2 == 0)
-                {
-                    for (int side = -1; side <= 1; side += 2)
-                    {
-                        CreatePart(
-                            PrimitiveType.Cube,
-                            $"PlankStud_{s}_{side}",
-                            deckPivot,
-                            new Vector3(side * (bridgeWidth * 0.5f - 0.52f), deckTopY + 0.052f, sz),
-                            new Vector3(0.09f, 0.02f, 0.09f),
-                            Vector3.zero,
-                            metalMat);
-                    }
-                }
-            }
-
-            // 2. Open Architectural Stone & Timber Balustrades + Solid Unscaled Invisible Safety Barriers
-            float wallX = bridgeWidth * 0.5f + 0.22f;
-            int balusterCount = Mathf.Max(6, Mathf.RoundToInt(slopeLen / 1.45f));
-            float balusterStep = (slopeLen - 1.3f) / Mathf.Max(1, balusterCount - 1);
-
+            float railX = bridgeWidth * 0.5f + 0.08f;
             for (int side = -1; side <= 1; side += 2)
             {
-                // Dedicated unscaled invisible barrier collider aligned tightly with the bridge handrail
                 var guardGo = new GameObject($"BridgeSafetyBarrier_{side}");
                 guardGo.transform.SetParent(deckPivot, false);
-                guardGo.transform.localPosition = new Vector3(side * wallX, 1.8f, 0f);
+                guardGo.transform.localPosition = new Vector3(side * railX, 1.8f, 0f);
                 var guardCol = guardGo.AddComponent<BoxCollider>();
-                guardCol.size = new Vector3(0.42f, 4.5f, slopeLen + 0.5f);
-
-                // Carved stone curb plinth sitting cleanly at deckTopY
-                CreatePart(PrimitiveType.Cube, $"BalustradeCurb_{side}", deckPivot, new Vector3(side * wallX, deckTopY + 0.14f, 0f), new Vector3(0.46f, 0.28f, slopeLen), Vector3.zero, archTrimMat);
-
-                // Warm sculpted timber top handrail + brass trim rail
-                CreatePart(PrimitiveType.Cube, $"HandrailTop_{side}", deckPivot, new Vector3(side * wallX, deckTopY + 0.96f, 0f), new Vector3(0.44f, 0.14f, slopeLen + 0.10f), Vector3.zero, plankMatA);
-                CreatePart(PrimitiveType.Cube, $"HandrailTrim_{side}", deckPivot, new Vector3(side * wallX, deckTopY + 0.85f, 0f), new Vector3(0.26f, 0.08f, slopeLen), Vector3.zero, metalMat);
-
-                // Evenly spaced balusters + diagonal X-lattice timber cross-bracing + mid-span ornate lantern post
-                for (int b = 0; b < balusterCount; b++)
-                {
-                    float bz = -(slopeLen - 1.3f) * 0.5f + b * balusterStep;
-                    bool isMidCrest = (b == balusterCount / 2);
-                    if (isMidCrest)
-                    {
-                        CreatePart(PrimitiveType.Cube, $"MidPillar_{side}", deckPivot, new Vector3(side * wallX, deckTopY + 0.68f, bz), new Vector3(0.56f, 1.36f, 0.56f), Vector3.zero, archTrimMat);
-                        CreatePart(PrimitiveType.Cube, $"MidPillarBand_{side}", deckPivot, new Vector3(side * wallX, deckTopY + 0.72f, bz), new Vector3(0.64f, 0.12f, 0.64f), Vector3.zero, metalMat);
-                        CreatePart(PrimitiveType.Cube, $"MidPillarCap_{side}", deckPivot, new Vector3(side * wallX, deckTopY + 1.40f, bz), new Vector3(0.70f, 0.12f, 0.70f), Vector3.zero, deckMat);
-                        CreatePart(PrimitiveType.Sphere, $"MidGem_{side}", deckPivot, new Vector3(side * wallX, deckTopY + 1.62f, bz), new Vector3(0.28f, 0.36f, 0.28f), Vector3.zero, lanternMat);
-                        CreatePart(PrimitiveType.Cube, $"MidGemCap_{side}", deckPivot, new Vector3(side * wallX, deckTopY + 1.84f, bz), new Vector3(0.48f, 0.10f, 0.48f), Vector3.zero, timberMat);
-                    }
-                    else
-                    {
-                        CreatePart(PrimitiveType.Cube, $"Baluster_{side}_{b}", deckPivot, new Vector3(side * wallX, deckTopY + 0.56f, bz), new Vector3(0.22f, 0.56f, 0.22f), Vector3.zero, deckMat);
-                        CreatePart(PrimitiveType.Cube, $"BalusterCollar_{side}_{b}", deckPivot, new Vector3(side * wallX, deckTopY + 0.56f, bz), new Vector3(0.28f, 0.10f, 0.28f), Vector3.zero, metalMat);
-                    }
-
-                    // Diagonal X-lattice cross-bracing between adjacent balusters
-                    if (b < balusterCount - 1)
-                    {
-                        float midBayZ = bz + balusterStep * 0.5f;
-                        float bayLen = Mathf.Sqrt(balusterStep * balusterStep + 0.52f * 0.52f) * 0.78f;
-                        float diagAng = Mathf.Atan2(0.52f, balusterStep) * Mathf.Rad2Deg;
-                        CreatePart(PrimitiveType.Cube, $"LatticeA_{side}_{b}", deckPivot, new Vector3(side * wallX, deckTopY + 0.56f, midBayZ), new Vector3(0.08f, 0.08f, bayLen), new Vector3(diagAng, 0f, 0f), timberMat);
-                        CreatePart(PrimitiveType.Cube, $"LatticeB_{side}_{b}", deckPivot, new Vector3(side * wallX, deckTopY + 0.56f, midBayZ), new Vector3(0.08f, 0.08f, bayLen), new Vector3(-diagAng, 0f, 0f), timberMat);
-                    }
-                }
+                guardCol.size = new Vector3(0.36f, 4.5f, slopeLen + 0.5f);
             }
 
-            // 3. Smooth 11-Segment Curved Stone Arch + Moss/Accent Trim + Carved Central Keystone
-            const int archSegments = 11;
-            float archSpan = horizLen + 0.35f;
-            float archDrop = 2.75f;
-            int keystoneIdx = archSegments / 2;
-            for (int i = 0; i < archSegments; i++)
+            // 2. Load Sculpted Blender FBX Bridge Model (canonical 5m wide x 10m long along local Z)
+            string prefabName = GetBridgePrefabNameForBiome(targetBiome.Index, out Color glowCol, out Color biomeTint);
+            var bridgePrefab = UnityEngine.Resources.Load<GameObject>(prefabName);
+            Material lanternMat = null;
+
+            if (bridgePrefab != null)
             {
-                float t0 = i / (float)archSegments;
-                float t1 = (i + 1) / (float)archSegments;
-                float tMid = (t0 + t1) * 0.5f;
+                var inst = Instantiate(bridgePrefab, deckPivot);
+                inst.name = prefabName;
+                inst.transform.localPosition = new Vector3(0f, deckTopY, 0f);
+                inst.transform.localRotation = Quaternion.identity;
+                inst.transform.localScale = new Vector3(bridgeWidth / 5.0f, 1.0f, slopeLen / 10.0f);
 
-                float z0 = (t0 - 0.5f) * archSpan;
-                float z1 = (t1 - 0.5f) * archSpan;
-                float y0 = Mathf.Lerp(-deltaY * 0.5f, deltaY * 0.5f, t0) - 0.50f - Mathf.Pow((t0 - 0.5f) * 2f, 2f) * archDrop;
-                float y1 = Mathf.Lerp(-deltaY * 0.5f, deltaY * 0.5f, t1) - 0.50f - Mathf.Pow((t1 - 0.5f) * 2f, 2f) * archDrop;
+                // Remove any auto-generated mesh colliders (we use our smooth BoxCollider) and wire night lantern material
+                foreach (var c in inst.GetComponentsInChildren<Collider>(true))
+                    Destroy(c);
 
-                float segDz = z1 - z0;
-                float segDy = y1 - y0;
-                float segLen = Mathf.Sqrt(segDz * segDz + segDy * segDy) + 0.20f;
-                float segAngle = -Mathf.Atan2(segDy, segDz) * Mathf.Rad2Deg;
-                float midY = (y0 + y1) * 0.5f;
-                float midZ = (z0 + z1) * 0.5f;
-
-                bool isKeystone = (i == keystoneIdx);
-                CreatePart(
-                    PrimitiveType.Cube,
-                    $"ArchRing_{i}",
-                    bridgeRoot.transform,
-                    new Vector3(0f, midY, midZ),
-                    new Vector3(bridgeWidth + (isKeystone ? 0.92f : 0.48f), isKeystone ? 0.96f : 0.66f, isKeystone ? segLen * 1.18f : segLen),
-                    new Vector3(segAngle, 0f, 0f),
-                    isKeystone ? deckMat : archTrimMat);
-
-                // Glowing rune emblem + moss tuft on both outer faces of the central arch keystone
-                if (isKeystone)
+                foreach (var mr in inst.GetComponentsInChildren<MeshRenderer>(true))
                 {
-                    for (int side = -1; side <= 1; side += 2)
+                    var matsArr = mr.materials; // creates clean per-bridge instances so night lantern & biome tint don't collide
+                    for (int i = 0; i < matsArr.Length; i++)
                     {
-                        CreatePart(PrimitiveType.Cube, $"KeystoneGem_{side}", bridgeRoot.transform, new Vector3(side * (bridgeWidth * 0.5f + 0.48f), midY + 0.04f, midZ), new Vector3(0.10f, 0.30f, 0.30f), new Vector3(45f, 0f, 0f), lanternMat);
-                        CreatePart(PrimitiveType.Sphere, $"KeystoneMoss_{side}", bridgeRoot.transform, new Vector3(side * (bridgeWidth * 0.5f + 0.36f), midY + 0.42f, midZ + 0.22f), new Vector3(0.32f, 0.22f, 0.46f), Vector3.zero, accentMat);
-                    }
-                }
-
-                // Vertical spandrel support ribs + outer decorative stone buttress pilasters
-                float deckYAtT = Mathf.Lerp(-deltaY * 0.5f, deltaY * 0.5f, tMid) + deckTopY - 0.24f;
-                float spandrelH = Mathf.Max(0.28f, deckYAtT - midY);
-                CreatePart(
-                    PrimitiveType.Cube,
-                    $"Spandrel_{i}",
-                    bridgeRoot.transform,
-                    new Vector3(0f, (deckYAtT + midY) * 0.5f, midZ),
-                    new Vector3(bridgeWidth - 0.28f, spandrelH, segLen * 0.68f),
-                    Vector3.zero,
-                    cliffMat);
-
-                if (i % 2 == 1 && spandrelH > 0.45f)
-                {
-                    for (int side = -1; side <= 1; side += 2)
-                    {
-                        CreatePart(
-                            PrimitiveType.Cube,
-                            $"ButtressRib_{i}_{side}",
-                            bridgeRoot.transform,
-                            new Vector3(side * (bridgeWidth * 0.5f + 0.16f), (deckYAtT + midY) * 0.5f, midZ),
-                            new Vector3(0.28f, spandrelH + 0.16f, 0.32f),
-                            Vector3.zero,
-                            archTrimMat);
-                    }
-                }
-            }
-
-            // 4. Grand Overhead Lantern Gateways at Both Bridge Ends
-            float halfZ = horizLen * 0.5f;
-            for (int end = -1; end <= 1; end += 2)
-            {
-                float endY = (end < 0 ? -deltaY * 0.5f : deltaY * 0.5f) + deckTopY;
-                float pz = end * halfZ;
-                float gateSpan = (wallX + 0.14f) * 2f;
-
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    float px = side * (wallX + 0.14f);
-                    // Stepped pedestal base + tall carved stone gateway column
-                    CreatePart(PrimitiveType.Cube, $"PillarPlinth_{end}_{side}", bridgeRoot.transform, new Vector3(px, endY + 0.20f, pz), new Vector3(1.18f, 0.40f, 1.18f), Vector3.zero, deckMat);
-                    CreatePart(PrimitiveType.Cube, $"BridgePillar_{end}_{side}", bridgeRoot.transform, new Vector3(px, endY + 1.85f, pz), new Vector3(0.80f, 3.00f, 0.80f), Vector3.zero, archTrimMat);
-                    CreatePart(PrimitiveType.Cube, $"PillarBandLow_{end}_{side}", bridgeRoot.transform, new Vector3(px, endY + 1.16f, pz), new Vector3(0.92f, 0.14f, 0.92f), Vector3.zero, metalMat);
-                    CreatePart(PrimitiveType.Cube, $"PillarBandHigh_{end}_{side}", bridgeRoot.transform, new Vector3(px, endY + 2.65f, pz), new Vector3(0.92f, 0.14f, 0.92f), Vector3.zero, metalMat);
-                    CreatePart(PrimitiveType.Cube, $"BridgePillarCap_{end}_{side}", bridgeRoot.transform, new Vector3(px, endY + 3.44f, pz), new Vector3(1.10f, 0.24f, 1.10f), Vector3.zero, deckMat);
-                    CreatePart(PrimitiveType.Sphere, $"PillarMoss_{end}_{side}", bridgeRoot.transform, new Vector3(px - side * 0.34f, endY + 0.42f, pz - end * 0.32f), new Vector3(0.46f, 0.24f, 0.44f), Vector3.zero, accentMat);
-
-                    // Diagonal wooden knee brace supporting the overhead archway beam
-                    CreatePart(PrimitiveType.Cube, $"ArchKneeBrace_{end}_{side}", bridgeRoot.transform, new Vector3(px - side * 0.62f, endY + 3.02f, pz), new Vector3(0.18f, 1.12f, 0.22f), new Vector3(0f, 0f, side * 42f), timberMat);
-
-                    // Ornate Lantern Housing atop each gateway pillar
-                    float lBaseY = endY + 3.56f;
-                    for (int cx = -1; cx <= 1; cx += 2)
-                    {
-                        for (int cz = -1; cz <= 1; cz += 2)
+                        var m = matsArr[i];
+                        if (m == null) continue;
+                        if (m.name.Contains("Lantern_Glass"))
                         {
-                            CreatePart(PrimitiveType.Cube, $"LanternStrut_{end}_{side}_{cx}_{cz}", bridgeRoot.transform,
-                                new Vector3(px + cx * 0.24f, lBaseY + 0.30f, pz + cz * 0.24f),
-                                new Vector3(0.07f, 0.60f, 0.07f), Vector3.zero, timberMat);
+                            if (m.HasProperty("_EmissionColor")) m.EnableKeyword("_EMISSION");
+                            lanternMat = m;
+                        }
+                        else if (biomeTint != Color.white && m.HasProperty("_BaseColor"))
+                        {
+                            m.SetColor("_BaseColor", m.GetColor("_BaseColor") * biomeTint);
                         }
                     }
-                    CreatePart(PrimitiveType.Sphere, $"BridgeLantern_{end}_{side}", bridgeRoot.transform, new Vector3(px, lBaseY + 0.30f, pz), new Vector3(0.38f, 0.46f, 0.38f), Vector3.zero, lanternMat);
-                    CreatePart(PrimitiveType.Cube, $"LanternRoof_{end}_{side}", bridgeRoot.transform, new Vector3(px, lBaseY + 0.64f, pz), new Vector3(0.82f, 0.14f, 0.82f), Vector3.zero, timberMat);
-                    CreatePart(PrimitiveType.Cube, $"LanternFinial_{end}_{side}", bridgeRoot.transform, new Vector3(px, lBaseY + 0.80f, pz), new Vector3(0.24f, 0.22f, 0.24f), new Vector3(0f, 45f, 0f), metalMat);
+                    mr.materials = matsArr;
                 }
-
-                // Overhead Carved Timber & Stone Gateway Arch Beam + Hanging Center Lantern
-                CreatePart(PrimitiveType.Cube, $"GatewayBeam_{end}", bridgeRoot.transform, new Vector3(0f, endY + 3.52f, pz), new Vector3(gateSpan - 0.2f, 0.34f, 0.56f), Vector3.zero, timberMat);
-                CreatePart(PrimitiveType.Cube, $"GatewayRoofCap_{end}", bridgeRoot.transform, new Vector3(0f, endY + 3.78f, pz), new Vector3(gateSpan + 0.3f, 0.20f, 0.82f), Vector3.zero, deckMat);
-                CreatePart(PrimitiveType.Cube, $"GatewayCrest_{end}", bridgeRoot.transform, new Vector3(0f, endY + 3.98f, pz), new Vector3(1.10f, 0.26f, 0.64f), Vector3.zero, metalMat);
-                CreatePart(PrimitiveType.Sphere, $"GatewayMossL_{end}", bridgeRoot.transform, new Vector3(-1.35f, endY + 3.92f, pz), new Vector3(0.75f, 0.26f, 0.55f), Vector3.zero, accentMat);
-                CreatePart(PrimitiveType.Sphere, $"GatewayMossR_{end}", bridgeRoot.transform, new Vector3( 1.35f, endY + 3.92f, pz), new Vector3(0.75f, 0.26f, 0.55f), Vector3.zero, accentMat);
-
-                // Hanging center lantern suspended from the gateway arch apex
-                CreatePart(PrimitiveType.Cylinder, $"CenterChain_{end}", bridgeRoot.transform, new Vector3(0f, endY + 3.22f, pz), new Vector3(0.05f, 0.18f, 0.05f), Vector3.zero, metalMat);
-                CreatePart(PrimitiveType.Cube, $"CenterLanternCap_{end}", bridgeRoot.transform, new Vector3(0f, endY + 3.04f, pz), new Vector3(0.46f, 0.10f, 0.46f), Vector3.zero, timberMat);
-                CreatePart(PrimitiveType.Sphere, $"CenterLantern_{end}", bridgeRoot.transform, new Vector3(0f, endY + 2.82f, pz), new Vector3(0.32f, 0.38f, 0.32f), Vector3.zero, lanternMat);
             }
 
-            // Warm ambient bridge point light illuminating the timber deck and archways
+            // 3. Warm bridge point light managed by BridgeNightLantern (OFF during day, softly lit at night!)
             var bridgeLightGo = new GameObject("BridgeWarmLight");
             bridgeLightGo.transform.SetParent(bridgeRoot.transform, false);
-            bridgeLightGo.transform.localPosition = new Vector3(0f, deckTopY + 2.6f, 0f);
-            var bLight = bridgeLightGo.AddComponent<Light>();
-            bLight.type = LightType.Point;
-            bLight.color = glowCol;
-            bLight.range = 12f;
-            bLight.intensity = 1.9f;
+            bridgeLightGo.transform.localPosition = new Vector3(0f, 2.2f, 0f);
+            var bridgeLight = bridgeLightGo.AddComponent<Light>();
+            bridgeLight.type = LightType.Point;
+            bridgeLight.range = Mathf.Max(14f, horizLen + 5f);
+            bridgeLight.shadows = LightShadows.None;
 
-            // 5. Exact hex-edge side barriers sealing [cornerA .. bridgeEdge] and [bridgeEdge .. cornerB] on BOTH parcels!
-            //    Zero gaps to fall through, zero protrusion onto the walkable parcel.
+            var nightCtrl = bridgeRoot.AddComponent<BridgeNightLantern>();
+            nightCtrl.Configure(lanternMat, bridgeLight, glowCol, maxIntensity: 3.4f);
+
+            // Exact hex-edge side barriers sealing [cornerA .. bridgeEdge] and [bridgeEdge .. cornerB] on BOTH parcels!
             SpawnHexEdgeGapBarriers(bridgeRoot.transform, startEdgeA, startEdgeB, startEdgeMid.y, bridgeWidth * 0.5f, "Start");
             SpawnHexEdgeGapBarriers(bridgeRoot.transform, endEdgeA, endEdgeB, endEdgeMid.y, bridgeWidth * 0.5f, "End");
         }

@@ -123,26 +123,34 @@ namespace LittleStorm.World
                 }
             }
 
-            float target = IsActive ? 1f : 0f;
+            float rawNight = StormController.Instance != null ? Mathf.Clamp01(StormController.Instance.StormStrength) : 0f;
+            float nightActivation = Mathf.InverseLerp(0.08f, 0.35f, rawNight);
+            float target = IsActive ? nightActivation : 0f;
             if (!Mathf.Approximately(litProgress, target))
             {
                 litProgress = Mathf.MoveTowards(litProgress, target, Time.deltaTime * 0.95f);
             }
 
-            if (IsActive && igniteFlareTimer > 0f)
+            bool isLitNow = IsActive && litProgress > 0.02f;
+
+            if (isLitNow && igniteFlareTimer > 0f)
             {
                 igniteFlareTimer = Mathf.Max(0f, igniteFlareTimer - Time.deltaTime * 0.75f);
+            }
+            else if (!isLitNow)
+            {
+                igniteFlareTimer = 1f;
             }
 
             float t = Time.time;
 
-            if (floatingCore != null && IsActive)
+            if (floatingCore != null && isLitNow)
             {
                 floatingCore.Rotate(0f, 44f * Time.deltaTime, 0f, Space.Self);
-                floatingCore.localPosition = coreBaseLocalPos + new Vector3(0f, Mathf.Sin(t * 2.6f) * 0.11f, 0f);
+                floatingCore.localPosition = coreBaseLocalPos + new Vector3(0f, Mathf.Sin(t * 2.6f) * 0.11f * litProgress, 0f);
             }
 
-            if (spinningRings != null && IsActive)
+            if (spinningRings != null && isLitNow)
             {
                 for (int i = 0; i < spinningRings.Length; i++)
                 {
@@ -154,7 +162,7 @@ namespace LittleStorm.World
 
             if (orbitingMotes != null)
             {
-                bool showMotes = IsActive && litProgress > 0.15f;
+                bool showMotes = isLitNow && litProgress > 0.15f;
                 for (int i = 0; i < orbitingMotes.Length; i++)
                 {
                     Transform mote = orbitingMotes[i];
