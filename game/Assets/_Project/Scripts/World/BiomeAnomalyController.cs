@@ -53,7 +53,8 @@ namespace LittleStorm.World
 
             int biomeIdx = BiomeStoryManager.Instance != null ? BiomeStoryManager.Instance.CurrentPlayerBiomeIndex : 0;
             bool repaired = BiomeStoryManager.Instance != null && BiomeStoryManager.Instance.IsBiomeRepaired(biomeIdx);
-            bool protectedByTower = LightTower.IsPositionProtected(playerController.transform.position);
+            bool protectedByTower = LightTower.IsPositionProtected(playerController.transform.position)
+                                    || TownHallPortalTrigger.IsPlayerInsideTownHall;
 
             IsProtectedByTower = protectedByTower;
             IsInRepairedSanctuary = repaired;

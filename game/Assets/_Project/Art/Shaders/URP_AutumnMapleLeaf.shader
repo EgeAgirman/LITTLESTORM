@@ -8,6 +8,7 @@ Shader "LittleStorm/URP_AutumnMapleLeaf"
         _WindSpeed("Wind Speed", Float) = 1.5
         _WindAmp("Wind Flutter", Float) = 0.065
         _Cutoff("Alpha Cutoff", Range(0.1, 0.9)) = 0.42
+        _OcclusionFade("Occlusion Fade", Range(0, 1)) = 0.0
     }
 
     SubShader
@@ -62,6 +63,7 @@ Shader "LittleStorm/URP_AutumnMapleLeaf"
                 float _WindSpeed;
                 float _WindAmp;
                 half  _Cutoff;
+                half  _OcclusionFade;
             CBUFFER_END
 
             // Crisp 5-lobed pointed Autumn Maple leaf silhouette in local UV
@@ -113,6 +115,19 @@ Shader "LittleStorm/URP_AutumnMapleLeaf"
 
                 clip(m - _Cutoff);
 
+                if (_OcclusionFade > 0.002h)
+                {
+                    static const float bayer4x4[16] = {
+                         0.0/16.0,  8.0/16.0,  2.0/16.0, 10.0/16.0,
+                        12.0/16.0,  4.0/16.0, 14.0/16.0,  6.0/16.0,
+                         3.0/16.0, 11.0/16.0,  1.0/16.0,  9.0/16.0,
+                        15.0/16.0,  7.0/16.0, 13.0/16.0,  5.0/16.0
+                    };
+                    int2 px = int2(IN.positionCS.xy) & 3;
+                    float thresh = bayer4x4[px.y * 4 + px.x];
+                    clip((1.0 - _OcclusionFade * 0.72) - thresh);
+                }
+
                 float3 N = normalize(IN.normalWS);
                 float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
@@ -162,7 +177,13 @@ Shader "LittleStorm/URP_AutumnMapleLeaf"
                 UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
                 float3 posWS = TransformObjectToWorld(IN.positionOS.xyz);
                 float3 normWS = TransformObjectToWorldNormal(IN.normalOS);
-                OUT.positionCS = TransformWorldToHClip(ApplyShadowBias(posWS, normWS, _LightDirection));
+                float4 posCS = TransformWorldToHClip(ApplyShadowBias(posWS, normWS, _LightDirection));
+                #if UNITY_REVERSED_Z
+                    posCS.z = min(posCS.z, UNITY_NEAR_CLIP_VALUE);
+                #else
+                    posCS.z = max(posCS.z, UNITY_NEAR_CLIP_VALUE);
+                #endif
+                OUT.positionCS = posCS;
                 OUT.uv = IN.uv;
                 return OUT;
             }

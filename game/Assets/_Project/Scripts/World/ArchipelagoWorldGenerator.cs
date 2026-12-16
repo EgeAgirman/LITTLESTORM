@@ -14,13 +14,13 @@ namespace LittleStorm.World
     /// locked edge-to-edge on an axial hex mosaic with deterministic vertex jitter,
     /// zero gaps, zero overlaps, exact topological edge barriers, and biome-scaled resources.
     /// </summary>
-    public class ArchipelagoWorldGenerator : MonoBehaviour
+    public class ArchipelagoWorldGenerator : MonoBehaviour, ISaveable
     {
         public const float HexRadius = 10.5f;
         private const float MaxVertexJitter = 1.55f;
         private const float TopHeight = 1.4f;
         private const float CliffHeight = 2.6f;
-        private const int ParcelsPerBiome = 8;
+        public const int ParcelsPerBiome = 8;
 
         // Sparse terrace plateaus: groups of 2-3 biomes share the same elevation so stairs stay rare & meaningful
         private static readonly float[] BiomeTerracePattern =
@@ -608,8 +608,11 @@ namespace LittleStorm.World
                 Vector3? revealFrom = (planned.ParentOrderIndex >= 0 && planned.ParentOrderIndex < parcelPlan.Count)
                     ? AxialToWorld(parcelPlan[planned.ParentOrderIndex].Coord)
                     : (Vector3?)null;
-                fogOfWar.RevealParcel(coord, revealFrom);;
-                RefreshFrontierFogOfWar(orderIndex);
+                fogOfWar.RevealParcel(coord, revealFrom, instant: isRestoringSave);
+                if (!isRestoringSave)
+                {
+                    RefreshFrontierFogOfWar(orderIndex);
+                }
             }
 
             // Seamless tessellated polygon top prism with ±0.60m faceted organic relief & elevation vertex tint
@@ -750,36 +753,19 @@ namespace LittleStorm.World
             {
                 SpawnStoryBiomeMasterStatueSite(root.transform, origin + localCentroid, worldCorners, biome, biomeMaster, blockedSpots);
             }
-            // Biome 3 (Sakura Biome): spawn 1 Grand Main Chinese Temple + Crimson Paifang Archway + Stone Staircase on parcel 4!
-            if (biomeIndex == 2 && parcelIndexInBiome == 3)
+            // Natural biome terrain pools & volcanoes (all buildings/temples/houses removed; only Tool Shops remain)
+            if (ShouldBiomeHaveRunicAltar(biomeIndex, out int altarParcelIdx) && parcelIndexInBiome == altarParcelIdx)
             {
-                SpawnBiome3ChineseTemple(root.transform, origin + localCentroid, worldCorners, blockedSpots);
+                SpawnRunicAltar(root.transform, origin + localCentroid, worldCorners, biome, blockedSpots);
             }
-            // Biome 4 (Purple Crystalline Realm): spawn Grand Amethyst Crystal Observatory with levitating core on parcel 4!
-            if (biomeIndex == 3 && parcelIndexInBiome == 3)
-            {
-                SpawnBiome4CrystalObservatory(root.transform, origin + localCentroid, worldCorners, blockedSpots);
-            }
-            // Biome 6 (Misty Mossy Swamp): spawn Stilt Swamp Hut on parcel 4 + natural lilypad swamp ponds per parcel!
             if (biomeIndex == 5)
             {
-                if (parcelIndexInBiome == 3)
-                {
-                    SpawnBiome6SwampHut(root.transform, origin + localCentroid, worldCorners, blockedSpots);
-                }
                 SpawnBiome6LilypadPonds(root.transform, origin + localCentroid, worldCorners, orderIndex, planned.Coord, blockedSpots);
             }
-            // Biome 8 (Desert): spawn 2 monumental Stepped Ancient Pyramids with entrance & torches on 2 parcels!
-            if (biomeIndex == 7 && (parcelIndexInBiome == 2 || parcelIndexInBiome == 5))
-            {
-                SpawnBiome8Pyramid(root.transform, origin + localCentroid, worldCorners, parcelIndexInBiome, blockedSpots);
-            }
-            // Biome 9 (Acid Valley): spawn unique scattered glowing acid lakes per parcel BEFORE trees/rocks
             if (biomeIndex == 8)
             {
                 SpawnBiomeAcidLakes(root.transform, origin + localCentroid, worldCorners, orderIndex, planned.Coord, blockedSpots);
             }
-            // Biome 10 (Lava & Ash Plains): spawn grand sculpted Volcanoes on 2 parcels + unique scattered lava ponds on EVERY parcel!
             if (biomeIndex == 9)
             {
                 if (parcelIndexInBiome == 2 || parcelIndexInBiome == 5)
@@ -787,6 +773,10 @@ namespace LittleStorm.World
                     SpawnBiome10Volcano(root.transform, origin + localCentroid, worldCorners, parcelIndexInBiome, blockedSpots);
                 }
                 SpawnBiome10LavaPonds(root.transform, origin + localCentroid, worldCorners, orderIndex, planned.Coord, blockedSpots);
+            }
+            if (biomeIndex == 11)
+            {
+                SpawnBiome12LagoonPools(root.transform, origin + localCentroid, worldCorners, orderIndex, planned.Coord, blockedSpots);
             }
 
             // Populate parcel with organic tree groves & rocky outcrops safely inside the polygon
@@ -800,12 +790,19 @@ namespace LittleStorm.World
             {
                 SpawnBiome3SakuraFlowers(root.transform, origin + localCentroid, worldCorners, orderIndex, planned.Coord, blockedSpots);
             }
+            // Biome 13 (Lavanta Yaylası): rich scattered 3D purple lavender flower bushes & golden meadow tufts across every parcel!
+            if (biomeIndex == 12)
+            {
+                SpawnBiome13LavenderBushes(root.transform, origin + localCentroid, worldCorners, orderIndex, planned.Coord, blockedSpots);
+            }
 
             // Populate outer parcels of Biome >= 1 with progressively tougher biome enemies
             if (biomeIndex >= 1 && parcelIndexInBiome >= 2 && parcelIndexInBiome < ParcelsPerBiome - 1)
             {
                 SpawnBiomeRoamers(root.transform, origin + localCentroid, worldCorners, biome, parcelIndexInBiome, blockedSpots);
             }
+
+            VibrantColorGrading.MarkSceneDirty();
         }
 
         private void SpawnNextUnlockPadInSequence(int unlockedOrderIndex, List<(Vector3 pos, float clearance)> currentParcelBlockedSpots)
@@ -876,6 +873,8 @@ namespace LittleStorm.World
                         var nextSpec = BiomeCatalog.GetBiome(capturedBiomeIdx);
                         GameplayHUD.ShowNotice($"BİYOM {capturedBiomeIdx + 1}: {nextSpec.BiomeName} AÇILDI!", 3.2f);
                     }
+                    RunicAltarManager.NotifyParcelUnlocked();
+                    SaveSystem.Instance?.Save();
                 });
 
             if (hostParcel.OrderIndex == unlockedOrderIndex)
@@ -1554,61 +1553,146 @@ namespace LittleStorm.World
             int seed = (biome.Index + 1) * 193 + parcelIdx * 53 + worldSeed;
             var rng = new System.Random(seed);
 
-            // Rich, natural counts: entry parcels stay cozy around the shop/tower; outer lobes feel lush
+            // Rich, balanced counts: entry parcels stay open around tower/shop/spawn; outer parcels feel lush
             int treeCount = parcelIdx == 0 ? 5 : (parcelIdx == 2 ? 7 : 6);
             int stoneCount = parcelIdx == 0 ? 4 : (parcelIdx == 2 ? 6 : 5);
             float surfaceY = worldCentroid.y + TopHeight * 0.5f;
 
-            // Choose organic grove (tree) and outcrop (rock) anchor zones on opposite sides of the island
-            float baseZoneDeg = parcelIdx == 0
-                ? 135f // Frame the NW/SE open quadrants around the central tower & shop plaza
-                : (float)rng.NextDouble() * 360f;
-
-            Vector3[] treeAnchors =
-            {
-                MakeAnchor(worldCentroid, baseZoneDeg, 4.4f, surfaceY),
-                MakeAnchor(worldCentroid, baseZoneDeg + 110f + rng.Next(-18, 19), 4.8f, surfaceY)
-            };
-
-            Vector3[] rockAnchors =
-            {
-                MakeAnchor(worldCentroid, baseZoneDeg + 195f + rng.Next(-15, 16), 4.5f, surfaceY),
-                MakeAnchor(worldCentroid, baseZoneDeg + 285f + rng.Next(-18, 19), 4.7f, surfaceY)
-            };
-
             bool isHub = (biome.Index == 0 && parcelIdx == 0);
+            float centerClearance = parcelIdx == 0 ? 3.2f : 2.1f;
+
+            // Keep parcel center breathable so player paths & spawn points stay clean
+            var placementBlocked = new List<(Vector3 pos, float clearance)>(blockedSpots);
+            placementBlocked.Add((new Vector3(worldCentroid.x, surfaceY, worldCentroid.z), centerClearance));
+
+            // Use Mitchell's Best-Candidate (blue-noise) distribution so trees frame the island evenly without clumping or overlapping
+            float startSectorDeg = (float)rng.NextDouble() * 360f;
             for (int i = 0; i < treeCount; i++)
             {
-                Vector3 anchor = treeAnchors[i % treeAnchors.Length];
-                if (TryPickClusteredSpot(anchor, worldCentroid, worldCorners, 3.4f, 1.55f, 2.25f, rng, blockedSpots, surfaceY, out Vector3 pos))
+                float preferredAngle = startSectorDeg + (360f / treeCount) * i + (float)(rng.NextDouble() * 36.0 - 18.0);
+                if (TryPickBestCandidateSpot(
+                        worldCentroid, worldCorners, preferredAngle,
+                        minRadius: parcelIdx == 0 ? 3.8f : 2.9f,
+                        maxRadius: HexRadius * 0.78f,
+                        minEdgeMargin: 1.85f,
+                        selfClearance: 3.15f,
+                        rng: rng,
+                        blockedSpots: placementBlocked,
+                        surfaceY: surfaceY,
+                        out Vector3 pos))
                 {
                     pos.y = surfaceY + SampleTerrainReliefOffset(pos.x, pos.z, worldCorners, worldCentroid, isHub) - 0.08f;
-                    blockedSpots.Add((pos, 2.25f));
-                    // Hero trees slightly taller, companion saplings slightly smaller for natural grove silhouettes
-                    bool isHero = (i < 2);
+                    blockedSpots.Add((pos, 3.15f));
+                    placementBlocked.Add((pos, 3.15f));
+                    bool isHero = (i % 3 == 0);
                     float scale = isHero
-                        ? 1.06f + (float)rng.NextDouble() * 0.24f
-                        : 0.78f + (float)rng.NextDouble() * 0.26f;
+                        ? 1.04f + (float)rng.NextDouble() * 0.16f
+                        : 0.84f + (float)rng.NextDouble() * 0.18f;
                     float yaw = (float)rng.NextDouble() * 360f;
                     SpawnTree(parent, pos, biome, mats.bark, mats.foliage, scale, yaw);
                 }
             }
 
+            // Offset rock sectors halfway between tree sectors for natural visual rhythm
+            float rockStartDeg = startSectorDeg + (180f / Mathf.Max(1, stoneCount));
             for (int i = 0; i < stoneCount; i++)
             {
-                Vector3 anchor = rockAnchors[i % rockAnchors.Length];
-                if (TryPickClusteredSpot(anchor, worldCentroid, worldCorners, 3.1f, 1.45f, 2.05f, rng, blockedSpots, surfaceY, out Vector3 pos))
+                float preferredAngle = rockStartDeg + (360f / stoneCount) * i + (float)(rng.NextDouble() * 42.0 - 21.0);
+                if (TryPickBestCandidateSpot(
+                        worldCentroid, worldCorners, preferredAngle,
+                        minRadius: parcelIdx == 0 ? 3.4f : 2.4f,
+                        maxRadius: HexRadius * 0.76f,
+                        minEdgeMargin: 1.65f,
+                        selfClearance: 2.55f,
+                        rng: rng,
+                        blockedSpots: placementBlocked,
+                        surfaceY: surfaceY,
+                        out Vector3 pos))
                 {
                     pos.y = surfaceY + SampleTerrainReliefOffset(pos.x, pos.z, worldCorners, worldCentroid, isHub) - 0.06f;
-                    blockedSpots.Add((pos, 2.05f));
-                    bool isBoulder = (i < 2);
+                    blockedSpots.Add((pos, 2.55f));
+                    placementBlocked.Add((pos, 2.55f));
+                    bool isBoulder = (i % 3 == 0);
                     float scale = isBoulder
-                        ? 1.04f + (float)rng.NextDouble() * 0.24f
-                        : 0.74f + (float)rng.NextDouble() * 0.28f;
+                        ? 1.02f + (float)rng.NextDouble() * 0.16f
+                        : 0.78f + (float)rng.NextDouble() * 0.20f;
                     float yaw = (float)rng.NextDouble() * 360f;
                     SpawnStone(parent, pos, biome, mats.stone, scale, yaw);
                 }
             }
+        }
+
+        private static bool TryPickBestCandidateSpot(
+            Vector3 centroid,
+            Vector3[] worldCorners,
+            float preferredAngleDeg,
+            float minRadius,
+            float maxRadius,
+            float minEdgeMargin,
+            float selfClearance,
+            System.Random rng,
+            List<(Vector3 pos, float clearance)> blockedSpots,
+            float surfaceY,
+            out Vector3 result)
+        {
+            const int candidateCount = 18;
+            bool found = false;
+            float bestScore = -1f;
+            Vector3 bestPos = Vector3.zero;
+
+            for (int attempt = 0; attempt < candidateCount; attempt++)
+            {
+                // First half softly biases toward the assigned angular sector; second half explores the whole parcel
+                float angleRad;
+                if (attempt < 10)
+                {
+                    float jitterDeg = (float)(rng.NextDouble() * 68.0 - 34.0);
+                    angleRad = (preferredAngleDeg + jitterDeg) * Mathf.Deg2Rad;
+                }
+                else
+                {
+                    angleRad = (float)rng.NextDouble() * Mathf.PI * 2f;
+                }
+
+                float t = Mathf.Sqrt((float)rng.NextDouble());
+                float r = Mathf.Lerp(minRadius, maxRadius, t);
+                Vector3 candidate = new Vector3(
+                    centroid.x + Mathf.Cos(angleRad) * r,
+                    surfaceY,
+                    centroid.z + Mathf.Sin(angleRad) * r);
+
+                float edgeDist = ComputeMinEdgeDistance(candidate, worldCorners);
+                if (edgeDist < minEdgeMargin) continue;
+
+                float minDistToAny = float.MaxValue;
+                bool tooClose = false;
+                for (int b = 0; b < blockedSpots.Count; b++)
+                {
+                    Vector3 d = candidate - blockedSpots[b].pos;
+                    d.y = 0f;
+                    float dist = d.magnitude;
+                    float requiredDist = Mathf.Max(selfClearance, blockedSpots[b].clearance);
+                    if (dist < requiredDist)
+                    {
+                        tooClose = true;
+                        break;
+                    }
+                    if (dist < minDistToAny) minDistToAny = dist;
+                }
+                if (tooClose) continue;
+
+                // Score rewards generous spacing from neighbors and clean margin from cliff edges
+                float score = minDistToAny + Mathf.Min(edgeDist, 3.0f) * 0.25f;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestPos = candidate;
+                    found = true;
+                }
+            }
+
+            result = bestPos;
+            return found;
         }
 
         private static Vector3 MakeAnchor(Vector3 centroid, float angleDeg, float dist, float y)
@@ -1629,7 +1713,6 @@ namespace LittleStorm.World
             float surfaceY,
             out Vector3 result)
         {
-            // First try organic Gaussian-like cluster placement around the grove/outcrop anchor
             for (int attempt = 0; attempt < 26; attempt++)
             {
                 bool useCluster = attempt < 18;
@@ -1637,7 +1720,6 @@ namespace LittleStorm.World
                 if (useCluster)
                 {
                     float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
-                    // Averaging two uniform draws biases points naturally toward the grove center
                     float r = ((float)rng.NextDouble() + (float)rng.NextDouble()) * 0.5f * clusterSpread;
                     candidate = new Vector3(
                         clusterAnchor.x + Mathf.Cos(angle) * r,
@@ -1693,6 +1775,7 @@ namespace LittleStorm.World
             var visual = new GameObject("Visual").transform;
             visual.SetParent(root.transform, false);
             visual.localScale = Vector3.one * scale;
+            AssetScaleConfig.Register(root.transform, AssetScaleCategory.Trees);
 
             if (biome.Index == 1)
             {
@@ -1723,6 +1806,16 @@ namespace LittleStorm.World
             {
                 // Biome 10: Pitch-Black Leafless Charred Tree with Visible Gnarled Branches
                 BuildBiome10BlackLeaflessTree(visual, pos);
+            }
+            else if (biome.Index == 11)
+            {
+                // Biome 12 (Mercan Resifi): Blender-sculpted Giant Branching Coral Trees
+                BuildBiome12CoralTree(visual, pos);
+            }
+            else if (biome.Index == 12)
+            {
+                // Biome 13 (Lavanta Yaylası): Blender-sculpted Mediterranean Cypress & Olive Trees
+                BuildBiome13CypressTree(visual, pos);
             }
             else
             {
@@ -1888,6 +1981,7 @@ namespace LittleStorm.World
             bool alreadyBuilt = BiomeStoryManager.Instance != null && BiomeStoryManager.Instance.IsMasterRescued(master.MasterIndex);
 
             var monument = root.AddComponent<MasterStatueMonument>();
+            AssetScaleConfig.Register(root.transform, AssetScaleCategory.MasterStatue);
             monument.Configure(
                 master,
                 mrs,
@@ -2084,6 +2178,31 @@ namespace LittleStorm.World
         private Material b6SwampHutIronMat;
 
         private Material b9RottedBarkDarkMat;
+        private Material b11AlpineGraniteMat;
+        private Material b11AlpineMossMat;
+        private Material b11CabinLogMat;
+        private Material b11CabinRoofMat;
+        private Material b11CabinGlowMat;
+
+        private Material b12ReefStoneMat;
+        private Material b12CoralPinkMat;
+        private Material b12CoralOrangeMat;
+        private Material b12CoralGlowMat;
+        private Material b12LagoonWaterMat;
+        private Material b12ShipHullMat;
+        private Material b12ShipDeckMat;
+        private Material b12ShipSailMat;
+        private Material b12ShipGoldMat;
+
+        private Material b13BarkMat;
+        private Material b13CypressFolMat;
+        private Material b13LavenderMat;
+        private Material b13GoldFlowerMat;
+        private Material b13LimestoneMat;
+        private Material b13PlasterMat;
+        private Material b13RoofMat;
+        private Material b13SailMat;
+        private Material b13GlowMat;
         private Material b9RottedBarkMossMat;
         private Material b9RottedFoliageBrownMat;
         private Material b9RottedFoliageGreenMat;
@@ -2226,6 +2345,7 @@ namespace LittleStorm.World
             Vector3 templePos = new Vector3(centroid.x + 1.1f, surfaceY, centroid.z + 1.1f);
             var tRoot = new GameObject("Biome3_GrandChineseTemple").transform;
             tRoot.SetParent(parent, true);
+            AssetScaleConfig.Register(tRoot, AssetScaleCategory.ChineseTemple);
             tRoot.position = templePos;
             // FBX front is local -Z; rotating +45 deg around Y aligns local -Z to (-0.707, 0, -0.707) = directly facing main camera!
             tRoot.rotation = Quaternion.Euler(0f, 45f, 0f);
@@ -2260,9 +2380,355 @@ namespace LittleStorm.World
             var vfx = tRoot.gameObject.AddComponent<SakuraTempleVfx>();
             vfx.Initialize(priestess, guardian);
 
+            // Hidden Separate Sakura Zen Dojo & Healing Sanctuary (far off map at 14000, 50, 14000!)
+            Vector3 hiddenOrigin = new Vector3(14000f, 50f, 14000f);
+            Vector3 exteriorReturnPos = tRoot.TransformPoint(new Vector3(0f, 0.25f, -6.15f));
+            Vector3 interiorSpawnPos = SpawnHiddenSakuraTempleInterior(hiddenOrigin, exteriorReturnPos, 225f);
+
+            // Glowing Crimson-Gold Entrance Portal Circle right in front of the 2 Shrine Guardians (local -Z)
+            var enterGo = new GameObject("SakuraTempleEntrancePortal");
+            enterGo.transform.SetParent(tRoot, false);
+            enterGo.transform.localPosition = new Vector3(0f, 0.04f, -4.75f);
+
+            var enterRing = CreatePart(PrimitiveType.Cylinder, "TemplePortalRing", enterGo.transform, Vector3.zero, new Vector3(2.85f, 0.03f, 2.85f), Vector3.zero, b3TempleGoldMat);
+            if (enterRing.TryGetComponent<Collider>(out var erc)) Destroy(erc);
+            if (enterRing.TryGetComponent<Renderer>(out var err)) err.shadowCastingMode = ShadowCastingMode.Off;
+
+            var enterInner = CreatePart(PrimitiveType.Cylinder, "TemplePortalInner", enterGo.transform, new Vector3(0f, 0.015f, 0f), new Vector3(2.38f, 0.032f, 2.38f), Vector3.zero, b3TempleLanternMat);
+            if (enterInner.TryGetComponent<Collider>(out var eic)) Destroy(eic);
+            if (enterInner.TryGetComponent<Renderer>(out var eir)) eir.shadowCastingMode = ShadowCastingMode.Off;
+
+            var enterTrigger = enterGo.AddComponent<SphereCollider>();
+            enterTrigger.isTrigger = true;
+            enterTrigger.radius = 1.65f;
+
+            var enterPortal = enterGo.AddComponent<TownHallPortalTrigger>();
+            enterPortal.Configure(interiorSpawnPos, 45f, toInterior: true, "⛩  SAKURA DOJO & ZEN TAPINAĞI", enterRing.transform);
+
             // Reserve space around both the main temple hall and the front Paifang archway (local -Z direction)
             blockedSpots.Add((templePos, 4.7f));
             blockedSpots.Add((templePos - tRoot.forward * 4.5f, 3.6f));
+        }
+
+        private Vector3 SpawnHiddenSakuraTempleInterior(Vector3 origin, Vector3 exteriorReturnPos, float exteriorReturnYaw)
+        {
+            var intRoot = new GameObject("HiddenRealm_SakuraTempleInterior").transform;
+            intRoot.position = origin;
+            // Face isometric camera (rotY = 45 deg):
+            //   local +X = Screen RIGHT (Sauna / Jacuzzi Room!)
+            //   local -X = Screen LEFT  (Dojo Training Room!)
+            //   local +Z = Back Shoji Wall | local -Z = Open Camera Front & Exit Portal
+            intRoot.rotation = Quaternion.Euler(0f, 45f, 0f);
+
+            Material tatamiMat     = MakeInstancedMat(stoneTemplateMat,   new Color(0.78f, 0.70f, 0.46f), 0.14f);
+            Material plankBoardMat = MakeInstancedMat(barkTemplateMat,    new Color(0.74f, 0.52f, 0.28f), 0.16f);
+            Material waterMat      = MakeInstancedMat(foliageTemplateMat, new Color(0.18f, 0.88f, 0.92f), 0.80f);
+            if (waterMat.HasProperty("_EmissionColor"))
+            {
+                waterMat.EnableKeyword("_EMISSION");
+                waterMat.SetColor("_EmissionColor", new Color(0.14f, 0.82f, 0.88f) * 1.45f);
+            }
+
+            var intPrefab = UnityEngine.Resources.Load<GameObject>("Biome3_SakuraTempleInterior");
+            if (intPrefab != null)
+            {
+                var intObj = Instantiate(intPrefab, intRoot);
+                intObj.name = "SakuraTempleInterior_FBX";
+                intObj.transform.localPosition = Vector3.zero;
+                intObj.transform.localRotation = Quaternion.identity;
+                foreach (var c in intObj.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                foreach (var mr in intObj.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    string n = mr.gameObject.name;
+                    if (n.Contains("Wood")) mr.sharedMaterial = b3SakuraBarkMat;
+                    else if (n.Contains("Red")) mr.sharedMaterial = b3TempleCrimsonMat;
+                    else if (n.Contains("Shoji")) mr.sharedMaterial = b3TemplePlasterMat;
+                    else if (n.Contains("Gold")) mr.sharedMaterial = b3TempleGoldMat;
+                    mr.shadowCastingMode = ShadowCastingMode.On;
+                    mr.receiveShadows = true;
+                }
+            }
+
+            // Solid interior floor & invisible perimeter + center divider walls (open doorway between Left Dojo & Right Jacuzzi!)
+            var floorCol = intRoot.gameObject.AddComponent<BoxCollider>();
+            floorCol.center = new Vector3(0f, -0.22f, 0f);
+            floorCol.size = new Vector3(20.4f, 0.44f, 15.6f);
+
+            AddBoundaryWall(intRoot, "WallBack",    new Vector3(0f, 2.2f, 7.5f),   new Vector3(20.4f, 4.4f, 0.8f));
+            AddBoundaryWall(intRoot, "WallFront",   new Vector3(0f, 2.2f, -7.6f),  new Vector3(20.4f, 4.4f, 0.8f));
+            AddBoundaryWall(intRoot, "WallLeft",    new Vector3(-9.8f, 2.2f, 0f),  new Vector3(0.8f, 4.4f, 15.6f));
+            AddBoundaryWall(intRoot, "WallRight",   new Vector3(9.8f, 2.2f, 0f),   new Vector3(0.8f, 4.4f, 15.6f));
+            AddBoundaryWall(intRoot, "WallDivider", new Vector3(0f, 2.1f, 4.2f),   new Vector3(0.45f, 4.2f, 6.4f));
+
+            // Warm interior lighting for BOTH rooms
+            var rightLightGo = new GameObject("TempleJacuzziLight");
+            rightLightGo.transform.SetParent(intRoot, false);
+            rightLightGo.transform.localPosition = new Vector3(5.0f, 4.8f, 2.4f);
+            var rightLight = rightLightGo.AddComponent<Light>();
+            rightLight.type = LightType.Point;
+            rightLight.color = new Color(0.95f, 0.90f, 0.82f);
+            rightLight.range = 24f;
+            rightLight.intensity = 34f;
+
+            var leftLightGo = new GameObject("TempleDojoLight");
+            leftLightGo.transform.SetParent(intRoot, false);
+            leftLightGo.transform.localPosition = new Vector3(-5.0f, 5.0f, 2.0f);
+            var leftLight = leftLightGo.AddComponent<Light>();
+            leftLight.type = LightType.Point;
+            leftLight.color = new Color(1.00f, 0.86f, 0.64f);
+            leftLight.range = 24f;
+            leftLight.intensity = 34f;
+
+            // =========================================================================
+            // 1. RIGHT ROOM (+X = SCREEN RIGHT): BUBBLING SAUNA JACUZZI + 2 ANIME GIRLS
+            // =========================================================================
+            Vector3 poolCenter = new Vector3(5.0f, 0f, 2.65f);
+            // Smooth stone jacuzzi rim ring (18 boulders around the tub!)
+            for (int i = 0; i < 18; i++)
+            {
+                float ang = (i / 18f) * Mathf.PI * 2f;
+                Vector3 rp = poolCenter + new Vector3(Mathf.Cos(ang) * 3.15f, 0.36f, Mathf.Sin(ang) * 2.75f);
+                var rock = CreatePart(PrimitiveType.Sphere, $"JacuzziRim_{i}", intRoot, rp, new Vector3(1.15f, 0.72f, 1.05f), new Vector3(0f, ang * Mathf.Rad2Deg, 0f), b3TempleStoneMat);
+                if (rock.TryGetComponent<Collider>(out var rc)) Destroy(rc);
+            }
+            // Glowing bubbling turquoise jacuzzi water surface
+            var waterMesh = CreatePart(PrimitiveType.Cylinder, "JacuzziWaterSurface", intRoot, poolCenter + new Vector3(0f, 0.42f, 0f), new Vector3(6.1f, 0.36f, 5.3f), Vector3.zero, waterMat);
+            if (waterMesh.TryGetComponent<Collider>(out var wc)) Destroy(wc);
+            // Decorative indoor Sakura Bonsai overlooking the jacuzzi
+            var bonsaiTrunk = CreatePart(PrimitiveType.Cylinder, "JacuzziBonsaiTrunk", intRoot, new Vector3(8.2f, 1.15f, 5.4f), new Vector3(0.45f, 1.15f, 0.45f), new Vector3(0f, 0f, 16f), b3SakuraBarkMat);
+            if (bonsaiTrunk.TryGetComponent<Collider>(out var btc)) Destroy(btc);
+            var bonsaiTop = CreatePart(PrimitiveType.Sphere, "JacuzziBonsaiBlossom", intRoot, new Vector3(7.4f, 2.45f, 5.0f), new Vector3(2.4f, 1.45f, 2.2f), Vector3.zero, b3SakuraMidPinkMat);
+            if (bonsaiTop.TryGetComponent<Collider>(out var bbc)) Destroy(bbc);
+
+            // Rising white sauna steam & jacuzzi bubbles!
+            SpawnSaunaSteamParticles(intRoot, poolCenter + new Vector3(0f, 0.65f, 0f));
+
+            // 2 Cute Anime Girls sitting WAIST-DEEP INSIDE THE JACUZZI!
+            Transform girlLeft  = SpawnSaunaAnimeGirl(intRoot, poolCenter + new Vector3(-1.35f, 0.08f, 0.70f), isPinkHair: true);
+            Transform girlRight = SpawnSaunaAnimeGirl(intRoot, poolCenter + new Vector3( 1.35f, 0.08f, 0.70f), isPinkHair: false);
+
+            var jacuzziSeatAnchor = new GameObject("JacuzziPlayerSeatAnchor").transform;
+            jacuzziSeatAnchor.SetParent(intRoot, false);
+            jacuzziSeatAnchor.localPosition = poolCenter + new Vector3(0f, -0.18f, 0.78f);
+            jacuzziSeatAnchor.localRotation = Quaternion.Euler(0f, 180f, 0f); // Facing camera in the hot tub!
+
+            var jacuzziExitAnchor = new GameObject("JacuzziExitSpot").transform;
+            jacuzziExitAnchor.SetParent(intRoot, false);
+            jacuzziExitAnchor.localPosition = new Vector3(5.0f, 0.12f, -3.4f);
+
+            // Glowing Entrance Ground Ring RIGHT IN FRONT of the Jacuzzi Pool!
+            var jacuzziZoneGo = new GameObject("JacuzziEntranceRingZone");
+            jacuzziZoneGo.transform.SetParent(intRoot, false);
+            jacuzziZoneGo.transform.localPosition = new Vector3(5.0f, 0.06f, -1.65f);
+
+            var jacuzziRing = CreatePart(PrimitiveType.Cylinder, "JacuzziRing", jacuzziZoneGo.transform, Vector3.zero, new Vector3(2.90f, 0.03f, 2.90f), Vector3.zero, waterMat);
+            if (jacuzziRing.TryGetComponent<Collider>(out var jrc)) Destroy(jrc);
+            if (jacuzziRing.TryGetComponent<Renderer>(out var jrr)) jrr.shadowCastingMode = ShadowCastingMode.Off;
+
+            var jacuzziInner = CreatePart(PrimitiveType.Cylinder, "JacuzziRingInner", jacuzziZoneGo.transform, new Vector3(0f, 0.015f, 0f), new Vector3(2.40f, 0.032f, 2.40f), Vector3.zero, b3SakuraMidPinkMat);
+            if (jacuzziInner.TryGetComponent<Collider>(out var jic)) Destroy(jic);
+            if (jacuzziInner.TryGetComponent<Renderer>(out var jir)) jir.shadowCastingMode = ShadowCastingMode.Off;
+
+            var jacuzziStation = jacuzziZoneGo.AddComponent<SakuraTempleInteriorStation>();
+            jacuzziStation.ConfigureJacuzzi(jacuzziRing.transform, jacuzziSeatAnchor, jacuzziExitAnchor, girlLeft, girlRight);
+
+            // =========================================================================
+            // 2. LEFT ROOM (-X = SCREEN LEFT): DOJO TRAINING ROOM + OLD SENSEI + BOARDS
+            // =========================================================================
+            var tatamiFloor = CreatePart(PrimitiveType.Cube, "DojoTatamiFloor", intRoot, new Vector3(-5.0f, 0.03f, 2.2f), new Vector3(8.2f, 0.06f, 9.8f), Vector3.zero, tatamiMat);
+            if (tatamiFloor.TryGetComponent<Collider>(out var tfc)) Destroy(tfc);
+
+            // 2 Wooden Striking Boards / Target Stands for the player & Old Sensei to hit together!
+            Transform boardPlayer = SpawnWoodenTrainingBoard(intRoot, new Vector3(-5.8f, 0.06f, 4.4f), plankBoardMat);
+            Transform boardSensei = SpawnWoodenTrainingBoard(intRoot, new Vector3(-3.8f, 0.06f, 4.4f), plankBoardMat);
+
+            // Old White-Bearded Sensei standing beside the player, facing the wooden boards (+Z) to strike alongside you!
+            Transform senseiRoot = SpawnOldDojoSensei(intRoot, new Vector3(-3.8f, 0.08f, 2.65f), out Transform senseiStaff);
+            senseiRoot.localRotation = Quaternion.identity; // Face +Z directly toward the wooden training board!
+
+            var dojoTrainAnchor = new GameObject("DojoPlayerTrainAnchor").transform;
+            dojoTrainAnchor.SetParent(intRoot, false);
+            dojoTrainAnchor.localPosition = new Vector3(-5.8f, 0.08f, 2.65f);
+            dojoTrainAnchor.localRotation = Quaternion.identity; // Face +Z directly toward the wooden board beside Sensei!
+
+            var dojoExitAnchor = new GameObject("DojoExitSpot").transform;
+            dojoExitAnchor.SetParent(intRoot, false);
+            dojoExitAnchor.localPosition = new Vector3(-5.0f, 0.12f, -3.4f);
+
+            // Glowing Dojo Entrance Ring right in front of the Training Area!
+            var dojoGo = new GameObject("SakuraDojoTrainingZone");
+            dojoGo.transform.SetParent(intRoot, false);
+            dojoGo.transform.localPosition = new Vector3(-5.0f, 0.06f, -1.65f);
+
+            var dojoRing = CreatePart(PrimitiveType.Cylinder, "DojoRing", dojoGo.transform, Vector3.zero, new Vector3(2.90f, 0.03f, 2.90f), Vector3.zero, b3TempleGoldMat);
+            if (dojoRing.TryGetComponent<Collider>(out var drc)) Destroy(drc);
+            if (dojoRing.TryGetComponent<Renderer>(out var drr)) drr.shadowCastingMode = ShadowCastingMode.Off;
+
+            var dojoInner = CreatePart(PrimitiveType.Cylinder, "DojoRingInner", dojoGo.transform, new Vector3(0f, 0.015f, 0f), new Vector3(2.40f, 0.032f, 2.40f), Vector3.zero, b3TempleCrimsonMat);
+            if (dojoInner.TryGetComponent<Collider>(out var dic)) Destroy(dic);
+            if (dojoInner.TryGetComponent<Renderer>(out var dir)) dir.shadowCastingMode = ShadowCastingMode.Off;
+
+            var dojoStation = dojoGo.AddComponent<SakuraTempleInteriorStation>();
+            dojoStation.ConfigureDojo(dojoRing.transform, dojoTrainAnchor, dojoExitAnchor, senseiRoot, senseiStaff, new[] { boardPlayer, boardSensei });
+
+            // =========================================================================
+            // 3. FRONT DOORWAY EXIT PORTAL -> RETURNS TO BIOME 3 SAKURA TEMPLE!
+            // =========================================================================
+            var exitGo = new GameObject("SakuraTempleExitPortal");
+            exitGo.transform.SetParent(intRoot, false);
+            exitGo.transform.localPosition = new Vector3(0f, 0.04f, -6.20f);
+
+            var exitRing = CreatePart(PrimitiveType.Cylinder, "TempleExitRing", exitGo.transform, Vector3.zero, new Vector3(2.75f, 0.03f, 2.75f), Vector3.zero, b3TempleGoldMat);
+            if (exitRing.TryGetComponent<Collider>(out var xrc)) Destroy(xrc);
+            if (exitRing.TryGetComponent<Renderer>(out var xrr)) xrr.shadowCastingMode = ShadowCastingMode.Off;
+
+            var exitInner = CreatePart(PrimitiveType.Cylinder, "TempleExitInner", exitGo.transform, new Vector3(0f, 0.015f, 0f), new Vector3(2.30f, 0.032f, 2.30f), Vector3.zero, b3TempleLanternMat);
+            if (exitInner.TryGetComponent<Collider>(out var xic)) Destroy(xic);
+            if (exitInner.TryGetComponent<Renderer>(out var xir)) xir.shadowCastingMode = ShadowCastingMode.Off;
+
+            var exitTrigger = exitGo.AddComponent<SphereCollider>();
+            exitTrigger.isTrigger = true;
+            exitTrigger.radius = 1.55f;
+
+            var exitPortal = exitGo.AddComponent<TownHallPortalTrigger>();
+            exitPortal.Configure(exteriorReturnPos, exteriorReturnYaw, toInterior: false, "🌸  SAKURA BİYOMU", exitRing.transform);
+
+            return intRoot.TransformPoint(new Vector3(0f, 0.25f, -3.4f));
+        }
+
+        private Transform SpawnWoodenTrainingBoard(Transform parent, Vector3 localPos, Material plankMat)
+        {
+            var stand = new GameObject("WoodenTrainingBoard").transform;
+            stand.SetParent(parent, false);
+            stand.localPosition = localPos;
+
+            // Sturdy wooden A-frame base
+            CreatePart(PrimitiveType.Cube, "StandBase",  stand, new Vector3(0f, 0.08f, 0f), new Vector3(1.15f, 0.16f, 0.72f), Vector3.zero, b3SakuraBarkMat);
+            CreatePart(PrimitiveType.Cube, "PostL",      stand, new Vector3(-0.46f, 0.95f, 0f), new Vector3(0.14f, 1.80f, 0.14f), Vector3.zero, b3SakuraBarkMat);
+            CreatePart(PrimitiveType.Cube, "PostR",      stand, new Vector3( 0.46f, 0.95f, 0f), new Vector3(0.14f, 1.80f, 0.14f), Vector3.zero, b3SakuraBarkMat);
+            CreatePart(PrimitiveType.Cube, "CrossTop",   stand, new Vector3(0f, 1.82f, 0f), new Vector3(1.12f, 0.14f, 0.16f), Vector3.zero, b3TempleCrimsonMat);
+            // Thick wooden breaking plank + red martial-arts target center
+            CreatePart(PrimitiveType.Cube, "StrikePlank", stand, new Vector3(0f, 1.18f, 0f), new Vector3(0.84f, 0.95f, 0.10f), Vector3.zero, plankMat);
+            CreatePart(PrimitiveType.Cylinder, "TargetDot", stand, new Vector3(0f, 1.18f, -0.06f), new Vector3(0.38f, 0.02f, 0.38f), new Vector3(90f, 0f, 0f), b3TempleCrimsonMat);
+
+            foreach (var c in stand.GetComponentsInChildren<Collider>(true)) Destroy(c);
+            return stand;
+        }
+
+        private Transform SpawnSaunaAnimeGirl(Transform parent, Vector3 localPos, bool isPinkHair)
+        {
+            Material skinMat  = MakeInstancedMat(stoneTemplateMat,   new Color(0.98f, 0.84f, 0.76f), 0.14f);
+            Material hairMat  = MakeInstancedMat(foliageTemplateMat, isPinkHair ? new Color(1.00f, 0.48f, 0.74f) : new Color(0.28f, 0.84f, 0.96f), 0.28f);
+            Material towelMat = MakeInstancedMat(stoneTemplateMat,   isPinkHair ? new Color(1.00f, 0.86f, 0.92f) : new Color(0.84f, 0.96f, 0.98f), 0.16f);
+            Material eyeMat   = MakeInstancedMat(barkTemplateMat,    isPinkHair ? new Color(0.36f, 0.14f, 0.56f) : new Color(0.10f, 0.42f, 0.68f), 0.40f);
+            Material blushMat = MakeInstancedMat(foliageTemplateMat, new Color(1.00f, 0.48f, 0.54f), 0.12f);
+
+            var root = new GameObject(isPinkHair ? "SaunaAnimeGirl_Sakura" : "SaunaAnimeGirl_Aqua").transform;
+            root.SetParent(parent, false);
+            root.localPosition = localPos;
+            root.localRotation = Quaternion.Euler(0f, 180f, 0f); // Facing forward toward camera!
+
+            // Seated sauna towel/yukata body + tucked seated legs
+            CreatePart(PrimitiveType.Cylinder, "TorsoTowel", root, new Vector3(0f, 0.40f, 0f), new Vector3(0.46f, 0.36f, 0.42f), Vector3.zero, towelMat);
+            CreatePart(PrimitiveType.Capsule,  "LegL",       root, new Vector3(-0.14f, 0.12f, 0.28f), new Vector3(0.16f, 0.24f, 0.16f), new Vector3(82f, 0f, 0f), skinMat);
+            CreatePart(PrimitiveType.Capsule,  "LegR",       root, new Vector3( 0.14f, 0.12f, 0.28f), new Vector3(0.16f, 0.24f, 0.16f), new Vector3(82f, 0f, 0f), skinMat);
+            CreatePart(PrimitiveType.Capsule,  "ArmL",       root, new Vector3(-0.28f, 0.42f, 0.06f), new Vector3(0.12f, 0.24f, 0.12f), new Vector3(24f, 0f, 14f), skinMat);
+            CreatePart(PrimitiveType.Capsule,  "ArmR",       root, new Vector3( 0.28f, 0.42f, 0.06f), new Vector3(0.12f, 0.24f, 0.12f), new Vector3(24f, 0f, -14f), skinMat);
+
+            // Stylized big anime head, bangs, expressive eyes, blush & twin-tails / bob!
+            CreatePart(PrimitiveType.Sphere, "Head",   root, new Vector3(0f, 0.96f, 0f), new Vector3(0.50f, 0.50f, 0.48f), Vector3.zero, skinMat);
+            CreatePart(PrimitiveType.Sphere, "HairTop", root, new Vector3(0f, 1.04f, -0.04f), new Vector3(0.55f, 0.44f, 0.54f), Vector3.zero, hairMat);
+            CreatePart(PrimitiveType.Sphere, "EyeL",   root, new Vector3(-0.12f, 0.94f, 0.21f), new Vector3(0.10f, 0.13f, 0.05f), Vector3.zero, eyeMat);
+            CreatePart(PrimitiveType.Sphere, "EyeR",   root, new Vector3( 0.12f, 0.94f, 0.21f), new Vector3(0.10f, 0.13f, 0.05f), Vector3.zero, eyeMat);
+            CreatePart(PrimitiveType.Sphere, "BlushL", root, new Vector3(-0.17f, 0.86f, 0.19f), new Vector3(0.08f, 0.04f, 0.04f), Vector3.zero, blushMat);
+            CreatePart(PrimitiveType.Sphere, "BlushR", root, new Vector3( 0.17f, 0.86f, 0.19f), new Vector3(0.08f, 0.04f, 0.04f), Vector3.zero, blushMat);
+            // Folded white sauna head towel perched cute on top!
+            CreatePart(PrimitiveType.Cube, "HeadTowel", root, new Vector3(0f, 1.28f, 0.02f), new Vector3(0.28f, 0.08f, 0.20f), new Vector3(0f, 0f, isPinkHair ? 8f : -8f), towelMat);
+
+            if (isPinkHair)
+            {
+                // Cute twin-tails
+                CreatePart(PrimitiveType.Capsule, "TwinTailL", root, new Vector3(-0.34f, 0.86f, -0.06f), new Vector3(0.16f, 0.34f, 0.16f), new Vector3(0f, 0f, 16f), hairMat);
+                CreatePart(PrimitiveType.Capsule, "TwinTailR", root, new Vector3( 0.34f, 0.86f, -0.06f), new Vector3(0.16f, 0.34f, 0.16f), new Vector3(0f, 0f, -16f), hairMat);
+            }
+            else
+            {
+                // Long flowing turquoise side locks
+                CreatePart(PrimitiveType.Capsule, "BackHair", root, new Vector3(0f, 0.78f, -0.22f), new Vector3(0.46f, 0.38f, 0.22f), Vector3.zero, hairMat);
+            }
+
+            foreach (var c in root.GetComponentsInChildren<Collider>(true)) Destroy(c);
+            return root;
+        }
+
+        private Transform SpawnOldDojoSensei(Transform parent, Vector3 localPos, out Transform staffPivot)
+        {
+            Material skinMat  = MakeInstancedMat(stoneTemplateMat, new Color(0.92f, 0.76f, 0.64f), 0.14f);
+            Material whiteMat = MakeInstancedMat(stoneTemplateMat, new Color(0.96f, 0.96f, 0.98f), 0.16f);
+            Material robeMat  = MakeInstancedMat(stoneTemplateMat, new Color(0.94f, 0.90f, 0.82f), 0.16f);
+
+            var root = new GameObject("DojoOldSensei").transform;
+            root.SetParent(parent, false);
+            root.localPosition = localPos;
+            root.localRotation = Quaternion.Euler(0f, 180f, 0f); // Facing forward toward the training mat!
+
+            CreatePart(PrimitiveType.Cylinder, "SenseiRobe",  root, new Vector3(0f, 0.54f, 0f), new Vector3(0.58f, 0.54f, 0.54f), Vector3.zero, robeMat);
+            CreatePart(PrimitiveType.Cylinder, "SenseiBelt",  root, new Vector3(0f, 0.78f, 0f), new Vector3(0.56f, 0.09f, 0.52f), Vector3.zero, b3TempleCrimsonMat);
+            CreatePart(PrimitiveType.Sphere,   "SenseiHead",  root, new Vector3(0f, 1.38f, 0f), new Vector3(0.42f, 0.44f, 0.42f), Vector3.zero, skinMat);
+            // Long flowing white beard & bushy white eyebrows!
+            CreatePart(PrimitiveType.Capsule,  "WhiteBeard",  root, new Vector3(0f, 1.04f, 0.18f), new Vector3(0.24f, 0.34f, 0.16f), new Vector3(-10f, 0f, 0f), whiteMat);
+            CreatePart(PrimitiveType.Cube,     "BrowL",       root, new Vector3(-0.10f, 1.46f, 0.20f), new Vector3(0.14f, 0.05f, 0.06f), new Vector3(0f, 0f, -12f), whiteMat);
+            CreatePart(PrimitiveType.Cube,     "BrowR",       root, new Vector3( 0.10f, 1.46f, 0.20f), new Vector3(0.14f, 0.05f, 0.06f), new Vector3(0f, 0f, 12f), whiteMat);
+            CreatePart(PrimitiveType.Sphere,   "WhiteHair",   root, new Vector3(0f, 1.50f, -0.06f), new Vector3(0.44f, 0.26f, 0.44f), Vector3.zero, whiteMat);
+
+            // Pivoted right arm + wooden training bo-staff for lively coaching animation!
+            var staffGo = new GameObject("SenseiStaffPivot").transform;
+            staffGo.SetParent(root, false);
+            staffGo.localPosition = new Vector3(0.42f, 1.02f, 0.16f);
+            CreatePart(PrimitiveType.Cylinder, "BoStaff", staffGo, new Vector3(0f, 0.12f, 0.12f), new Vector3(0.06f, 1.15f, 0.06f), new Vector3(14f, 0f, 0f), b3SakuraBarkMat);
+            staffPivot = staffGo;
+
+            foreach (var c in root.GetComponentsInChildren<Collider>(true)) Destroy(c);
+            return root;
+        }
+
+        private static void SpawnSaunaSteamParticles(Transform parent, Vector3 localPos)
+        {
+            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var psGo = new GameObject("SaunaSteamVfx");
+            psGo.transform.SetParent(parent, false);
+            psGo.transform.localPosition = localPos;
+            var ps = psGo.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.duration = 4f;
+            main.loop = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(2.2f, 3.6f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.45f, 0.95f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.35f, 0.75f);
+            main.startColor = new Color(1f, 1f, 1f, 0.35f);
+            main.maxParticles = 24;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+
+            var em = ps.emission;
+            em.rateOverTime = 6f;
+
+            var sh = ps.shape;
+            sh.shapeType = ParticleSystemShapeType.Sphere;
+            sh.radius = 0.55f;
+
+            var rend = psGo.GetComponent<ParticleSystemRenderer>();
+            if (rend != null)
+            {
+                var mat = new Material(urpLit);
+                if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+                mat.SetColor("_BaseColor", new Color(0.96f, 0.98f, 1f, 0.32f));
+                rend.sharedMaterial = mat;
+                rend.shadowCastingMode = ShadowCastingMode.Off;
+                rend.receiveShadows = false;
+            }
+            ps.Play();
         }
 
         private Transform SpawnTempleShrineCharacter(Transform templeRoot, Vector3 localPos, bool isPriestess)
@@ -2439,6 +2905,7 @@ namespace LittleStorm.World
 
             var oRoot = new GameObject("Biome4_CrystalObservatory").transform;
             oRoot.SetParent(parent, true);
+            AssetScaleConfig.Register(oRoot, AssetScaleCategory.WizardTower);
             oRoot.position = obsPos;
             oRoot.rotation = Quaternion.Euler(0f, 45f, 0f);
 
@@ -2483,8 +2950,11 @@ namespace LittleStorm.World
             b9RottedFoliageBrownMat = MakeInstancedMat(foliageTemplateMat, new Color(0.32f, 0.26f, 0.11f), 0.08f);
             b9RottedFoliageGreenMat = MakeInstancedMat(foliageTemplateMat, new Color(0.26f, 0.48f, 0.13f), 0.10f);
             b9HangingVineMat       = MakeInstancedMat(foliageTemplateMat, new Color(0.30f, 0.58f, 0.14f), 0.12f);
-            b9AcidRimMat           = MakeInstancedMat(stoneTemplateMat,   new Color(0.18f, 0.16f, 0.11f), 0.12f);
-            b9AcidLiquidMat        = MakeInstancedMat(stoneTemplateMat,   new Color(0.46f, 0.96f, 0.10f), 0.75f, new Color(0.28f, 0.85f, 0.06f) * 1.35f);
+            b9AcidRimMat           = MakeInstancedMat(stoneTemplateMat,   new Color(0.16f, 0.15f, 0.10f), 0.08f);
+            Shader acidSh          = Shader.Find("LittleStorm/URP_FlowingAcid");
+            b9AcidLiquidMat        = acidSh != null
+                ? new Material(acidSh) { name = "Mat_B9_FlowingAcid", enableInstancing = true }
+                : MakeInstancedMat(stoneTemplateMat, new Color(0.28f, 0.72f, 0.08f), 0.75f, new Color(0.22f, 0.68f, 0.06f) * 1.25f);
             b9AcidBubbleMat        = MakeInstancedMat(stoneTemplateMat,   new Color(0.76f, 1.00f, 0.32f), 0.85f, new Color(0.55f, 1.00f, 0.18f) * 1.6f);
         }
 
@@ -2575,6 +3045,7 @@ namespace LittleStorm.World
 
             var pRoot = new GameObject($"Biome8_AncientPyramid_P{parcelIndexInBiome}").transform;
             pRoot.SetParent(parent, true);
+            AssetScaleConfig.Register(pRoot, AssetScaleCategory.Pyramid);
             pRoot.position = new Vector3(pyrPos.x, surfaceY, pyrPos.z);
             // Face the entrance gracefully toward the parcel center / player approach
             Vector3 toCenter = centroid - pyrPos;
@@ -2812,6 +3283,7 @@ namespace LittleStorm.World
 
             var vRoot = new GameObject($"Biome10_Volcano_P{parcelIndexInBiome}").transform;
             vRoot.SetParent(parent, true);
+            AssetScaleConfig.Register(vRoot, AssetScaleCategory.Volcano);
             vRoot.position = new Vector3(volcPos.x, surfaceY, volcPos.z);
             vRoot.rotation = Quaternion.Euler(0f, parcelIndexInBiome * 53f, 0f);
 
@@ -3035,6 +3507,7 @@ namespace LittleStorm.World
 
             var hRoot = new GameObject("Biome6_SwampHut").transform;
             hRoot.SetParent(parent, false);
+            AssetScaleConfig.Register(hRoot, AssetScaleCategory.SwampHut);
             hRoot.position = hutPos;
             hRoot.rotation = Quaternion.Euler(0f, 145f, 0f); // Face toward isometric camera & parcel entrance
 
@@ -3070,6 +3543,647 @@ namespace LittleStorm.World
 
             hRoot.gameObject.AddComponent<SwampHutVfx>();
             blockedSpots.Add((hutPos, 5.5f));
+        }
+
+        private void EnsureBiome11NordicMaterials()
+        {
+            if (b11AlpineGraniteMat != null) return;
+            b11AlpineGraniteMat = MakeInstancedMat(stoneTemplateMat,   new Color(0.42f, 0.44f, 0.46f), 0.18f);
+            b11AlpineMossMat    = MakeInstancedMat(foliageTemplateMat, new Color(0.16f, 0.48f, 0.22f), 0.16f);
+            b11CabinLogMat      = MakeInstancedMat(barkTemplateMat,    new Color(0.40f, 0.24f, 0.12f), 0.14f);
+            b11CabinRoofMat     = MakeInstancedMat(barkTemplateMat,    new Color(0.20f, 0.15f, 0.11f), 0.12f);
+            b11CabinGlowMat     = MakeInstancedMat(foliageTemplateMat, new Color(1.00f, 0.68f, 0.22f), 0.35f);
+            if (b11CabinGlowMat.HasProperty("_EmissionColor"))
+            {
+                b11CabinGlowMat.EnableKeyword("_EMISSION");
+                b11CabinGlowMat.SetColor("_EmissionColor", new Color(1.00f, 0.62f, 0.16f) * 2.2f);
+            }
+        }
+
+        private void BuildBiome11AlpineRock(Transform visual, Vector3 worldPos)
+        {
+            EnsureBiome11NordicMaterials();
+            int seed = Mathf.Abs(Mathf.RoundToInt(worldPos.x * 37f + worldPos.z * 59f));
+            int variant = seed % 3;
+
+            var rockPrefab = UnityEngine.Resources.Load<GameObject>($"Biome11_AlpineRock_{variant}");
+            if (rockPrefab != null)
+            {
+                var rockObj = Instantiate(rockPrefab, visual);
+                rockObj.name = $"AlpineGraniteRock_{variant}";
+                rockObj.transform.localPosition = Vector3.zero;
+                rockObj.transform.localRotation = Quaternion.identity;
+                rockObj.transform.localScale = Vector3.one * 1.06f;
+                foreach (var c in rockObj.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                foreach (var mr in rockObj.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    string n = mr.gameObject.name;
+                    if (n.Contains("Stone")) mr.sharedMaterial = b11AlpineGraniteMat;
+                    else if (n.Contains("Moss")) mr.sharedMaterial = b11AlpineMossMat;
+                    mr.shadowCastingMode = ShadowCastingMode.On;
+                    mr.receiveShadows = true;
+                }
+                return;
+            }
+
+            CreateFacetedPart("AlpineRockFallback", visual, new Vector3(0f, 0.45f, 0f), new Vector3(1.5f, 0.9f, 1.4f), Vector3.zero, b11AlpineGraniteMat);
+        }
+
+        private void SpawnBiome11NordicCabin(Transform parent, Vector3 centroid, Vector3[] worldCorners, List<(Vector3 pos, float clearance)> blockedSpots)
+        {
+            EnsureBiome11NordicMaterials();
+            var rng = new System.Random(11401);
+            if (!TryPickClusteredSpot(centroid, centroid, worldCorners, HexRadius * 0.30f, 4.4f, 4.6f, rng, blockedSpots, centroid.y, out Vector3 cabinPos))
+                cabinPos = centroid;
+
+            var cRoot = new GameObject("Biome11_NordicCabin").transform;
+            cRoot.SetParent(parent, false);
+            AssetScaleConfig.Register(cRoot, AssetScaleCategory.NordicCabin);
+            cRoot.position = cabinPos;
+            cRoot.rotation = Quaternion.Euler(0f, 145f, 0f); // Face toward isometric camera & parcel entrance
+
+            var cabinPrefab = UnityEngine.Resources.Load<GameObject>("Biome11_NordicCabin");
+            if (cabinPrefab != null)
+            {
+                var cabinObj = Instantiate(cabinPrefab, cRoot);
+                cabinObj.name = "NordicCabin_FBX";
+                cabinObj.transform.localPosition = Vector3.zero;
+                cabinObj.transform.localRotation = Quaternion.identity;
+                cabinObj.transform.localScale = Vector3.one * 1.18f;
+                foreach (var c in cabinObj.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                foreach (var mr in cabinObj.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    string n = mr.gameObject.name;
+                    if (n.Contains("Logs")) mr.sharedMaterial = b11CabinLogMat;
+                    else if (n.Contains("Roof")) mr.sharedMaterial = b11CabinRoofMat;
+                    else if (n.Contains("Stone")) mr.sharedMaterial = b11AlpineGraniteMat;
+                    else if (n.Contains("Glow")) mr.sharedMaterial = b11CabinGlowMat;
+                    mr.shadowCastingMode = ShadowCastingMode.On;
+                    mr.receiveShadows = true;
+                }
+            }
+
+            var col = cRoot.gameObject.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 2.0f, 0f);
+            col.size = new Vector3(4.6f, 4.0f, 4.2f);
+
+            cRoot.gameObject.AddComponent<NordicCabinVfx>();
+            blockedSpots.Add((cabinPos, 5.2f));
+        }
+
+        private void EnsureBiome12CoralMaterials()
+        {
+            if (b12ReefStoneMat != null) return;
+            b12ReefStoneMat   = MakeInstancedMat(stoneTemplateMat,   new Color(0.78f, 0.74f, 0.64f), 0.16f);
+            b12CoralPinkMat   = MakeInstancedMat(foliageTemplateMat, new Color(0.96f, 0.34f, 0.40f), 0.30f);
+            b12CoralOrangeMat = MakeInstancedMat(foliageTemplateMat, new Color(1.00f, 0.56f, 0.18f), 0.30f);
+            b12ShipHullMat    = MakeInstancedMat(barkTemplateMat,    new Color(0.30f, 0.20f, 0.13f), 0.14f);
+            b12ShipDeckMat    = MakeInstancedMat(barkTemplateMat,    new Color(0.46f, 0.33f, 0.20f), 0.16f);
+            b12ShipSailMat    = MakeInstancedMat(stoneTemplateMat,   new Color(0.90f, 0.86f, 0.76f), 0.14f);
+
+            b12CoralGlowMat   = MakeInstancedMat(foliageTemplateMat, new Color(0.22f, 0.96f, 0.94f), 0.48f);
+            if (b12CoralGlowMat.HasProperty("_EmissionColor"))
+            {
+                b12CoralGlowMat.EnableKeyword("_EMISSION");
+                b12CoralGlowMat.SetColor("_EmissionColor", new Color(0.18f, 0.92f, 0.90f) * 1.65f);
+            }
+
+            b12LagoonWaterMat = MakeInstancedMat(foliageTemplateMat, new Color(0.14f, 0.80f, 0.84f), 0.82f);
+            if (b12LagoonWaterMat.HasProperty("_EmissionColor"))
+            {
+                b12LagoonWaterMat.EnableKeyword("_EMISSION");
+                b12LagoonWaterMat.SetColor("_EmissionColor", new Color(0.10f, 0.68f, 0.74f) * 0.55f);
+            }
+
+            b12ShipGoldMat = MakeInstancedMat(stoneTemplateMat, new Color(1.00f, 0.78f, 0.18f), 0.68f);
+            if (b12ShipGoldMat.HasProperty("_EmissionColor"))
+            {
+                b12ShipGoldMat.EnableKeyword("_EMISSION");
+                b12ShipGoldMat.SetColor("_EmissionColor", new Color(1.00f, 0.72f, 0.14f) * 1.85f);
+            }
+        }
+
+        private void BuildBiome12CoralTree(Transform visual, Vector3 worldPos)
+        {
+            EnsureBiome12CoralMaterials();
+            int seed = Mathf.Abs(Mathf.RoundToInt(worldPos.x * 31f + worldPos.z * 73f));
+            int variant = seed % 3;
+
+            var coralPrefab = UnityEngine.Resources.Load<GameObject>($"Biome12_CoralTree_{variant}");
+            if (coralPrefab != null)
+            {
+                var obj = Instantiate(coralPrefab, visual);
+                obj.name = $"CoralTree_{variant}";
+                obj.transform.localPosition = Vector3.zero;
+                obj.transform.localRotation = Quaternion.identity;
+                obj.transform.localScale = Vector3.one * 1.06f;
+                foreach (var c in obj.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                foreach (var mr in obj.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    string n = mr.gameObject.name;
+                    if (n.Contains("Base")) mr.sharedMaterial = b12ReefStoneMat;
+                    else if (n.Contains("Main")) mr.sharedMaterial = b12CoralPinkMat;
+                    else if (n.Contains("Accent")) mr.sharedMaterial = b12CoralOrangeMat;
+                    else if (n.Contains("Glow")) mr.sharedMaterial = b12CoralGlowMat;
+                    mr.shadowCastingMode = ShadowCastingMode.On;
+                    mr.receiveShadows = true;
+                }
+                return;
+            }
+
+            CreateFacetedPart("CoralFallback", visual, new Vector3(0f, 1.5f, 0f), new Vector3(1.8f, 2.4f, 1.8f), Vector3.zero, b12CoralPinkMat);
+        }
+
+        private void BuildBiome12ReefRock(Transform visual, Vector3 worldPos)
+        {
+            EnsureBiome12CoralMaterials();
+            int seed = Mathf.Abs(Mathf.RoundToInt(worldPos.x * 43f + worldPos.z * 61f));
+            int variant = seed % 3;
+
+            var rockPrefab = UnityEngine.Resources.Load<GameObject>($"Biome12_ReefRock_{variant}");
+            if (rockPrefab != null)
+            {
+                var obj = Instantiate(rockPrefab, visual);
+                obj.name = $"ReefRock_{variant}";
+                obj.transform.localPosition = Vector3.zero;
+                obj.transform.localRotation = Quaternion.identity;
+                obj.transform.localScale = Vector3.one * 1.05f;
+                foreach (var c in obj.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                foreach (var mr in obj.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    string n = mr.gameObject.name;
+                    if (n.Contains("Stone")) mr.sharedMaterial = b12ReefStoneMat;
+                    else if (n.Contains("Coral")) mr.sharedMaterial = b12CoralPinkMat;
+                    else if (n.Contains("Pearl")) mr.sharedMaterial = b12CoralGlowMat;
+                    mr.shadowCastingMode = ShadowCastingMode.On;
+                    mr.receiveShadows = true;
+                }
+                return;
+            }
+
+            CreateFacetedPart("ReefRockFallback", visual, new Vector3(0f, 0.45f, 0f), new Vector3(1.5f, 0.9f, 1.4f), Vector3.zero, b12ReefStoneMat);
+        }
+
+        private void SpawnBiome12LagoonPools(Transform parent, Vector3 centroid, Vector3[] worldCorners, int orderIndex, Vector2Int coord, List<(Vector3 pos, float clearance)> blockedSpots)
+        {
+            EnsureBiome12CoralMaterials();
+            int seed = (orderIndex + 37) * 73856093 ^ (coord.x + 19) * 19349663 ^ (coord.y + 41) * 83492791;
+            var rng = new System.Random(seed);
+            int targetPools = 1 + (Mathf.Abs(seed) % 3);
+            float surfaceY = centroid.y + TopHeight * 0.5f;
+            var placed = new List<(Vector3 pos, float outerR)>();
+
+            for (int i = 0; i < targetPools; i++)
+            {
+                float avgRadius = 1.25f + (float)rng.NextDouble() * 0.90f;
+                float outerR = avgRadius * 1.35f + 0.50f;
+                Vector3 poolPos = Vector3.zero;
+                bool found = false;
+                for (int attempt = 0; attempt < 30; attempt++)
+                {
+                    if (!TryPickClusteredSpot(centroid, centroid, worldCorners, HexRadius * 0.72f, outerR + 0.4f, outerR + 0.6f, rng, blockedSpots, surfaceY, out Vector3 cand))
+                        continue;
+                    bool overlap = false;
+                    for (int p = 0; p < placed.Count; p++)
+                    {
+                        Vector3 d = cand - placed[p].pos; d.y = 0f;
+                        if (d.magnitude < outerR + placed[p].outerR + 0.8f) { overlap = true; break; }
+                    }
+                    if (!overlap) { poolPos = cand; found = true; break; }
+                }
+                if (!found) continue;
+
+                var poolGo = new GameObject($"LagoonPool_{orderIndex}_{i}");
+                poolGo.transform.SetParent(parent, true);
+                poolGo.transform.position = new Vector3(poolPos.x, surfaceY + 0.01f, poolPos.z);
+                poolGo.transform.rotation = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f);
+                poolGo.AddComponent<MeshFilter>().sharedMesh = Biome10VolcanicMeshFactory.BuildOrganicLavaPondMesh(seed + i * 821, avgRadius);
+                var mr = poolGo.AddComponent<MeshRenderer>();
+                mr.sharedMaterials = new[] { b12ReefStoneMat, b12LagoonWaterMat };
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = true;
+
+                placed.Add((poolPos, outerR));
+                blockedSpots.Add((poolPos, outerR + 0.5f));
+            }
+        }
+
+        private void SpawnBiome12SunkenShip(Transform parent, Vector3 centroid, Vector3[] worldCorners, List<(Vector3 pos, float clearance)> blockedSpots)
+        {
+            EnsureBiome12CoralMaterials();
+            var rng = new System.Random(12801);
+            if (!TryPickClusteredSpot(centroid, centroid, worldCorners, HexRadius * 0.28f, 4.8f, 5.0f, rng, blockedSpots, centroid.y, out Vector3 shipPos))
+                shipPos = centroid;
+
+            var sRoot = new GameObject("Biome12_SunkenShip").transform;
+            sRoot.SetParent(parent, false);
+            AssetScaleConfig.Register(sRoot, AssetScaleCategory.SunkenShip);
+            sRoot.position = shipPos;
+            sRoot.rotation = Quaternion.Euler(0f, 125f, 0f);
+
+            var shipPrefab = UnityEngine.Resources.Load<GameObject>("Biome12_SunkenShip");
+            if (shipPrefab != null)
+            {
+                var shipObj = Instantiate(shipPrefab, sRoot);
+                shipObj.name = "SunkenShip_FBX";
+                shipObj.transform.localPosition = Vector3.zero;
+                shipObj.transform.localRotation = Quaternion.identity;
+                shipObj.transform.localScale = Vector3.one * 1.15f;
+                foreach (var c in shipObj.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                foreach (var mr in shipObj.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    string n = mr.gameObject.name;
+                    if (n.Contains("Hull")) mr.sharedMaterial = b12ShipHullMat;
+                    else if (n.Contains("Deck")) mr.sharedMaterial = b12ShipDeckMat;
+                    else if (n.Contains("Sail")) mr.sharedMaterial = b12ShipSailMat;
+                    else if (n.Contains("Coral")) mr.sharedMaterial = b12CoralPinkMat;
+                    else if (n.Contains("Gold")) mr.sharedMaterial = b12ShipGoldMat;
+                    mr.shadowCastingMode = ShadowCastingMode.On;
+                    mr.receiveShadows = true;
+                }
+            }
+
+            var col = sRoot.gameObject.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 1.8f, 0.3f);
+            col.size = new Vector3(3.2f, 3.6f, 6.4f);
+
+            sRoot.gameObject.AddComponent<SunkenShipVfx>();
+            blockedSpots.Add((shipPos, 5.6f));
+        }
+
+        private void EnsureBiome13LavenderMaterials()
+        {
+            if (b13LimestoneMat != null) return;
+            b13BarkMat       = MakeInstancedMat(barkTemplateMat,    new Color(0.36f, 0.24f, 0.15f), 0.14f);
+            b13CypressFolMat = MakeInstancedMat(foliageTemplateMat, new Color(0.20f, 0.50f, 0.28f), 0.18f);
+            b13LavenderMat   = MakeInstancedMat(foliageTemplateMat, new Color(0.58f, 0.30f, 0.88f), 0.24f);
+            b13GoldFlowerMat = MakeInstancedMat(foliageTemplateMat, new Color(1.00f, 0.80f, 0.18f), 0.28f);
+            b13LimestoneMat  = MakeInstancedMat(stoneTemplateMat,   new Color(0.86f, 0.80f, 0.68f), 0.14f);
+            b13PlasterMat    = MakeInstancedMat(stoneTemplateMat,   new Color(0.95f, 0.90f, 0.80f), 0.16f);
+            b13RoofMat       = MakeInstancedMat(barkTemplateMat,    new Color(0.66f, 0.29f, 0.16f), 0.20f);
+            b13SailMat       = MakeInstancedMat(stoneTemplateMat,   new Color(0.97f, 0.94f, 0.85f), 0.16f);
+            b13GlowMat       = MakeInstancedMat(foliageTemplateMat, new Color(1.00f, 0.76f, 0.26f), 0.35f);
+            if (b13GlowMat.HasProperty("_EmissionColor"))
+            {
+                b13GlowMat.EnableKeyword("_EMISSION");
+                b13GlowMat.SetColor("_EmissionColor", new Color(1.00f, 0.72f, 0.20f) * 2.1f);
+            }
+        }
+
+        private void BuildBiome13CypressTree(Transform visual, Vector3 worldPos)
+        {
+            EnsureBiome13LavenderMaterials();
+            int seed = Mathf.Abs(Mathf.RoundToInt(worldPos.x * 37f + worldPos.z * 67f));
+            int variant = seed % 3;
+
+            var treePrefab = UnityEngine.Resources.Load<GameObject>($"Biome13_CypressTree_{variant}");
+            if (treePrefab != null)
+            {
+                var obj = Instantiate(treePrefab, visual);
+                obj.name = $"CypressTree_{variant}";
+                obj.transform.localPosition = Vector3.zero;
+                obj.transform.localRotation = Quaternion.identity;
+                obj.transform.localScale = Vector3.one * 1.04f;
+                foreach (var c in obj.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                foreach (var mr in obj.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    string n = mr.gameObject.name;
+                    if (n.Contains("Trunk")) mr.sharedMaterial = b13BarkMat;
+                    else if (n.Contains("Foliage")) mr.sharedMaterial = b13CypressFolMat;
+                    else if (n.Contains("Lavender")) mr.sharedMaterial = b13LavenderMat;
+                    mr.shadowCastingMode = ShadowCastingMode.On;
+                    mr.receiveShadows = true;
+                }
+                return;
+            }
+
+            CreatePart(PrimitiveType.Cylinder, "CypressTrunk", visual, new Vector3(0f, 0.9f, 0f), new Vector3(0.32f, 0.9f, 0.32f), Vector3.zero, b13BarkMat);
+            CreateFacetedPart("CypressCrown", visual, new Vector3(0f, 2.8f, 0f), new Vector3(1.5f, 3.2f, 1.5f), Vector3.zero, b13CypressFolMat);
+        }
+
+        private void BuildBiome13LimestoneRock(Transform visual, Vector3 worldPos)
+        {
+            EnsureBiome13LavenderMaterials();
+            int seed = Mathf.Abs(Mathf.RoundToInt(worldPos.x * 29f + worldPos.z * 53f));
+            int variant = seed % 3;
+
+            var rockPrefab = UnityEngine.Resources.Load<GameObject>($"Biome13_LimestoneRock_{variant}");
+            if (rockPrefab != null)
+            {
+                var obj = Instantiate(rockPrefab, visual);
+                obj.name = $"LimestoneRock_{variant}";
+                obj.transform.localPosition = Vector3.zero;
+                obj.transform.localRotation = Quaternion.identity;
+                obj.transform.localScale = Vector3.one * 1.05f;
+                foreach (var c in obj.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                foreach (var mr in obj.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    string n = mr.gameObject.name;
+                    if (n.Contains("Stone")) mr.sharedMaterial = b13LimestoneMat;
+                    else if (n.Contains("Lavender")) mr.sharedMaterial = b13LavenderMat;
+                    else if (n.Contains("Gold")) mr.sharedMaterial = b13GoldFlowerMat;
+                    mr.shadowCastingMode = ShadowCastingMode.On;
+                    mr.receiveShadows = true;
+                }
+                return;
+            }
+
+            CreateFacetedPart("LimestoneFallback", visual, new Vector3(0f, 0.45f, 0f), new Vector3(1.5f, 0.9f, 1.4f), Vector3.zero, b13LimestoneMat);
+        }
+
+        private void SpawnBiome13LavenderBushes(Transform parent, Vector3 centroid, Vector3[] worldCorners, int orderIndex, Vector2Int coord, List<(Vector3 pos, float clearance)> blockedSpots)
+        {
+            EnsureBiome13LavenderMaterials();
+            var rng = new System.Random(13500 + orderIndex * 71 + coord.x * 29 + coord.y * 47);
+            float surfaceY = centroid.y + TopHeight * 0.5f;
+
+            var bedsRoot = new GameObject("LavenderMeadowBeds").transform;
+            bedsRoot.SetParent(parent, false);
+
+            int clusterCount = 12;
+            for (int i = 0; i < clusterCount; i++)
+            {
+                if (!TryPickClusteredSpot(centroid, centroid, worldCorners, HexRadius * 0.80f, 0.7f, 0.6f, rng, blockedSpots, surfaceY, out Vector3 bPos))
+                    continue;
+
+                bool isGold = (i % 4 == 3);
+                Material mat = isGold ? b13GoldFlowerMat : b13LavenderMat;
+                int stalks = 3 + rng.Next(3);
+                for (int s = 0; s < stalks; s++)
+                {
+                    float ang = (float)rng.NextDouble() * Mathf.PI * 2f;
+                    float rad = (float)rng.NextDouble() * 0.42f;
+                    float h = isGold ? (0.24f + (float)rng.NextDouble() * 0.14f) : (0.38f + (float)rng.NextDouble() * 0.24f);
+                    float w = isGold ? 0.22f : 0.16f;
+                    var tuft = CreatePart(
+                        PrimitiveType.Capsule,
+                        $"LavenderTuft_{i}_{s}",
+                        bedsRoot,
+                        new Vector3(bPos.x + Mathf.Cos(ang) * rad, surfaceY + h * 0.42f, bPos.z + Mathf.Sin(ang) * rad),
+                        new Vector3(w, h * 0.5f, w),
+                        new Vector3((float)rng.NextDouble() * 14f - 7f, (float)rng.NextDouble() * 360f, (float)rng.NextDouble() * 14f - 7f),
+                        mat);
+                    if (tuft.TryGetComponent<Collider>(out var tc)) Destroy(tc);
+                    if (tuft.TryGetComponent<Renderer>(out var tr)) tr.shadowCastingMode = ShadowCastingMode.Off;
+                }
+            }
+        }
+
+        private void SpawnBiome13Windmill(Transform parent, Vector3 centroid, Vector3[] worldCorners, List<(Vector3 pos, float clearance)> blockedSpots)
+        {
+            EnsureBiome13LavenderMaterials();
+            var rng = new System.Random(13901);
+            if (!TryPickClusteredSpot(centroid, centroid, worldCorners, HexRadius * 0.28f, 4.2f, 4.4f, rng, blockedSpots, centroid.y, out Vector3 millPos))
+                millPos = centroid;
+
+            var mRoot = new GameObject("Biome13_Windmill").transform;
+            mRoot.SetParent(parent, false);
+            AssetScaleConfig.Register(mRoot, AssetScaleCategory.Windmill);
+            mRoot.position = millPos;
+            mRoot.rotation = Quaternion.Euler(0f, 145f, 0f);
+
+            var millPrefab = UnityEngine.Resources.Load<GameObject>("Biome13_Windmill");
+            if (millPrefab != null)
+            {
+                var millObj = Instantiate(millPrefab, mRoot);
+                millObj.name = "Windmill_FBX";
+                millObj.transform.localPosition = Vector3.zero;
+                millObj.transform.localRotation = Quaternion.identity;
+                millObj.transform.localScale = Vector3.one * 1.12f;
+                foreach (var c in millObj.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                foreach (var mr in millObj.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    string n = mr.gameObject.name;
+                    if (n.Contains("Stone")) mr.sharedMaterial = b13LimestoneMat;
+                    else if (n.Contains("Plaster")) mr.sharedMaterial = b13PlasterMat;
+                    else if (n.Contains("Wood")) mr.sharedMaterial = b13BarkMat;
+                    else if (n.Contains("Roof")) mr.sharedMaterial = b13RoofMat;
+                    else if (n.Contains("Blades")) mr.sharedMaterial = b13SailMat;
+                    else if (n.Contains("Glow")) mr.sharedMaterial = b13GlowMat;
+                    mr.shadowCastingMode = ShadowCastingMode.On;
+                    mr.receiveShadows = true;
+                }
+            }
+
+            var col = mRoot.gameObject.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 3.0f, 0f);
+            col.size = new Vector3(4.2f, 6.0f, 4.2f);
+
+            mRoot.gameObject.AddComponent<WindmillVfx>();
+            blockedSpots.Add((millPos, 4.8f));
+        }
+
+        private void SpawnBiome1TownHall(Transform parent, Vector3 centroid, Vector3[] worldCorners, List<(Vector3 pos, float clearance)> blockedSpots)
+        {
+            float surfaceY = centroid.y + TopHeight * 0.5f;
+            var rng = new System.Random(10201);
+            if (!TryPickClusteredSpot(centroid, centroid, worldCorners, HexRadius * 0.22f, 4.8f, 5.0f, rng, blockedSpots, surfaceY, out Vector3 hallPos))
+                hallPos = new Vector3(centroid.x, surfaceY, centroid.z);
+            hallPos.y = surfaceY;
+
+            var hRoot = new GameObject("Biome1_TownHall").transform;
+            hRoot.SetParent(parent, false);
+            AssetScaleConfig.Register(hRoot, AssetScaleCategory.TownHall);
+            hRoot.position = hallPos;
+            // FBX front is local -Z; rotY = 45 deg aligns local -Z to (-0.707, 0, -0.707) = directly facing the camera!
+            hRoot.rotation = Quaternion.Euler(0f, 45f, 0f);
+
+            Material stoneMat   = MakeInstancedMat(stoneTemplateMat,   new Color(0.58f, 0.56f, 0.52f), 0.14f);
+            Material plasterMat = MakeInstancedMat(stoneTemplateMat,   new Color(0.95f, 0.90f, 0.80f), 0.16f);
+            Material woodMat    = MakeInstancedMat(barkTemplateMat,    new Color(0.34f, 0.21f, 0.11f), 0.14f);
+            Material roofMat    = MakeInstancedMat(barkTemplateMat,    new Color(0.68f, 0.24f, 0.15f), 0.18f);
+            Material greenMat   = MakeInstancedMat(foliageTemplateMat, new Color(0.16f, 0.56f, 0.30f), 0.22f);
+            Material goldMat    = MakeInstancedMat(foliageTemplateMat, new Color(1.00f, 0.80f, 0.24f), 0.45f);
+            if (goldMat.HasProperty("_EmissionColor"))
+            {
+                goldMat.EnableKeyword("_EMISSION");
+                goldMat.SetColor("_EmissionColor", new Color(1.00f, 0.74f, 0.18f) * 2.0f);
+            }
+            Material portalMat = MakeInstancedMat(foliageTemplateMat, new Color(0.24f, 0.98f, 0.76f), 0.50f);
+            if (portalMat.HasProperty("_EmissionColor"))
+            {
+                portalMat.EnableKeyword("_EMISSION");
+                portalMat.SetColor("_EmissionColor", new Color(0.22f, 0.96f, 0.74f) * 2.25f);
+            }
+
+            // 1. Exterior Classic European Town Hall (NO domes, facing camera!)
+            var hallPrefab = UnityEngine.Resources.Load<GameObject>("Biome1_TownHall");
+            if (hallPrefab != null)
+            {
+                var hallObj = Instantiate(hallPrefab, hRoot);
+                hallObj.name = "TownHall_FBX";
+                hallObj.transform.localPosition = Vector3.zero;
+                hallObj.transform.localRotation = Quaternion.identity;
+                hallObj.transform.localScale = Vector3.one * 1.08f;
+                foreach (var c in hallObj.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                foreach (var mr in hallObj.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    string n = mr.gameObject.name;
+                    if (n.Contains("Stone")) mr.sharedMaterial = stoneMat;
+                    else if (n.Contains("Plaster")) mr.sharedMaterial = plasterMat;
+                    else if (n.Contains("Wood")) mr.sharedMaterial = woodMat;
+                    else if (n.Contains("Roof")) mr.sharedMaterial = roofMat;
+                    else if (n.Contains("Green")) mr.sharedMaterial = greenMat;
+                    else if (n.Contains("Gold")) mr.sharedMaterial = goldMat;
+                    mr.shadowCastingMode = ShadowCastingMode.On;
+                    mr.receiveShadows = true;
+                }
+            }
+
+            var bodyCol = hRoot.gameObject.AddComponent<BoxCollider>();
+            bodyCol.center = new Vector3(0f, 2.4f, 0.1f);
+            bodyCol.size = new Vector3(6.8f, 4.8f, 4.8f);
+
+            var lightGo = new GameObject("TownHallPorchLight");
+            lightGo.transform.SetParent(hRoot, false);
+            lightGo.transform.localPosition = new Vector3(0f, 3.0f, -3.4f);
+            var porchLight = lightGo.AddComponent<Light>();
+            porchLight.type = LightType.Point;
+            porchLight.color = new Color(1.00f, 0.80f, 0.30f);
+            porchLight.range = 20f;
+            porchLight.intensity = 16f;
+
+            // 2. Hidden Separate Cozy Home Interior Realm (far off map at 12000, 50, 12000, facing camera!)
+            Vector3 hiddenOrigin = new Vector3(12000f, 50f, 12000f);
+            Vector3 exteriorReturnPos = hRoot.TransformPoint(new Vector3(0f, 0.25f, -5.85f));
+
+            Vector3 interiorSpawnPos = SpawnHiddenTownHallInterior(
+                hiddenOrigin, exteriorReturnPos, 225f,
+                stoneMat, plasterMat, woodMat, greenMat, goldMat, portalMat);
+
+            // 3. Exterior Glowing Entrance Portal Circle right in front of the stairs (local -Z = facing camera!)
+            var enterGo = new GameObject("TownHallEntrancePortal");
+            enterGo.transform.SetParent(hRoot, false);
+            enterGo.transform.localPosition = new Vector3(0f, 0.04f, -4.15f);
+
+            var enterRing = CreatePart(PrimitiveType.Cylinder, "TownHallPortalRing", enterGo.transform, Vector3.zero, new Vector3(2.90f, 0.03f, 2.90f), Vector3.zero, goldMat);
+            if (enterRing.TryGetComponent<Collider>(out var erc)) Destroy(erc);
+            if (enterRing.TryGetComponent<Renderer>(out var err)) err.shadowCastingMode = ShadowCastingMode.Off;
+
+            var enterInner = CreatePart(PrimitiveType.Cylinder, "TownHallPortalInner", enterGo.transform, new Vector3(0f, 0.015f, 0f), new Vector3(2.44f, 0.032f, 2.44f), Vector3.zero, portalMat);
+            if (enterInner.TryGetComponent<Collider>(out var eic)) Destroy(eic);
+            if (enterInner.TryGetComponent<Renderer>(out var eir)) eir.shadowCastingMode = ShadowCastingMode.Off;
+
+            var enterTrigger = enterGo.AddComponent<SphereCollider>();
+            enterTrigger.isTrigger = true;
+            enterTrigger.radius = 1.65f;
+
+            var enterPortal = enterGo.AddComponent<TownHallPortalTrigger>();
+            enterPortal.Configure(interiorSpawnPos, 45f, toInterior: true, "🏠  BELEDİYE BİNASI", enterRing.transform);
+
+            blockedSpots.Add((hallPos, 6.0f));
+            blockedSpots.Add((hRoot.TransformPoint(new Vector3(0f, 0f, -4.15f)), 2.8f));
+        }
+
+        private Vector3 SpawnHiddenTownHallInterior(
+            Vector3 origin,
+            Vector3 exteriorReturnPos,
+            float exteriorReturnYaw,
+            Material stoneMat,
+            Material wallMat,
+            Material woodMat,
+            Material plantMat,
+            Material goldMat,
+            Material portalMat)
+        {
+            var intRoot = new GameObject("HiddenRealm_TownHallInterior").transform;
+            intRoot.position = origin;
+            AssetScaleConfig.Register(intRoot, AssetScaleCategory.TownHallInterior);
+            // Match exterior camera-facing rotation (rotY = 45 deg): back wall + fireplace at +Z, open view at -Z!
+            intRoot.rotation = Quaternion.Euler(0f, 45f, 0f);
+
+            Material floorMat = MakeInstancedMat(barkTemplateMat,    new Color(0.46f, 0.30f, 0.16f), 0.18f);
+            Material rugMat   = MakeInstancedMat(foliageTemplateMat, new Color(0.74f, 0.22f, 0.18f), 0.12f);
+
+            var intPrefab = UnityEngine.Resources.Load<GameObject>("Biome1_TownHallInterior");
+            if (intPrefab != null)
+            {
+                var intObj = Instantiate(intPrefab, intRoot);
+                intObj.name = "TownHallInterior_FBX";
+                intObj.transform.localPosition = Vector3.zero;
+                intObj.transform.localRotation = Quaternion.identity;
+                foreach (var c in intObj.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                foreach (var mr in intObj.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    string n = mr.gameObject.name;
+                    if (n.Contains("Floor")) mr.sharedMaterial = floorMat;
+                    else if (n.Contains("Walls")) mr.sharedMaterial = wallMat;
+                    else if (n.Contains("Wood")) mr.sharedMaterial = woodMat;
+                    else if (n.Contains("Rug")) mr.sharedMaterial = rugMat;
+                    else if (n.Contains("Stone")) mr.sharedMaterial = stoneMat;
+                    else if (n.Contains("Plants")) mr.sharedMaterial = plantMat;
+                    else if (n.Contains("Glow")) mr.sharedMaterial = goldMat;
+                    mr.shadowCastingMode = ShadowCastingMode.On;
+                    mr.receiveShadows = true;
+                }
+            }
+
+            // Solid hardwood floor & invisible perimeter walls so the player stays inside the cozy room
+            var floorCol = intRoot.gameObject.AddComponent<BoxCollider>();
+            floorCol.center = new Vector3(0f, -0.22f, 0f);
+            floorCol.size = new Vector3(14.4f, 0.44f, 14.4f);
+
+            AddBoundaryWall(intRoot, "WallBack",  new Vector3(0f, 2.2f, 6.8f),  new Vector3(14.4f, 4.4f, 0.8f));
+            AddBoundaryWall(intRoot, "WallFront", new Vector3(0f, 2.2f, -7.1f), new Vector3(14.4f, 4.4f, 0.8f));
+            AddBoundaryWall(intRoot, "WallLeft",  new Vector3(-6.8f, 2.2f, 0f), new Vector3(0.8f, 4.4f, 14.4f));
+            AddBoundaryWall(intRoot, "WallRight", new Vector3(6.8f, 2.2f, 0f),  new Vector3(0.8f, 4.4f, 14.4f));
+
+            // Warm cozy interior hearth & room lights
+            var roomLightGo = new GameObject("CozyRoomLight");
+            roomLightGo.transform.SetParent(intRoot, false);
+            roomLightGo.transform.localPosition = new Vector3(0f, 5.2f, 1.5f);
+            var roomLight = roomLightGo.AddComponent<Light>();
+            roomLight.type = LightType.Point;
+            roomLight.color = new Color(1.00f, 0.86f, 0.62f);
+            roomLight.range = 28f;
+            roomLight.intensity = 38f;
+
+            // Study Desk Stats Zone right in front of the wooden desk (Blender -Y=-2.6 -> Unity +Z=+2.6, stand at +Z=+1.1)
+            var statsGo = new GameObject("TownHallStatsDeskZone");
+            statsGo.transform.SetParent(intRoot, false);
+            statsGo.transform.localPosition = new Vector3(0f, 0.06f, 0.95f);
+
+            var statsRing = CreatePart(PrimitiveType.Cylinder, "StatsDeskRing", statsGo.transform, Vector3.zero, new Vector3(2.85f, 0.03f, 2.85f), Vector3.zero, goldMat);
+            if (statsRing.TryGetComponent<Collider>(out var src)) Destroy(src);
+            if (statsRing.TryGetComponent<Renderer>(out var srr)) srr.shadowCastingMode = ShadowCastingMode.Off;
+
+            var statsTrigger = statsGo.AddComponent<SphereCollider>();
+            statsTrigger.isTrigger = true;
+            statsTrigger.radius = 2.0f;
+
+            var statsStation = statsGo.AddComponent<TownHallStation>();
+            statsStation.ConfigureVisuals(roomLight, statsRing.transform);
+
+            // Exit Return Portal Mat at the open front doorway (Unity local -Z = -5.85) -> Returns to Biome 1!
+            var exitGo = new GameObject("TownHallExitPortal");
+            exitGo.transform.SetParent(intRoot, false);
+            exitGo.transform.localPosition = new Vector3(0f, 0.04f, -5.85f);
+
+            var exitRing = CreatePart(PrimitiveType.Cylinder, "ExitPortalRing", exitGo.transform, Vector3.zero, new Vector3(2.75f, 0.03f, 2.75f), Vector3.zero, goldMat);
+            if (exitRing.TryGetComponent<Collider>(out var xrc)) Destroy(xrc);
+            if (exitRing.TryGetComponent<Renderer>(out var xrr)) xrr.shadowCastingMode = ShadowCastingMode.Off;
+
+            var exitInner = CreatePart(PrimitiveType.Cylinder, "ExitPortalInner", exitGo.transform, new Vector3(0f, 0.015f, 0f), new Vector3(2.30f, 0.032f, 2.30f), Vector3.zero, portalMat);
+            if (exitInner.TryGetComponent<Collider>(out var xic)) Destroy(xic);
+            if (exitInner.TryGetComponent<Renderer>(out var xir)) xir.shadowCastingMode = ShadowCastingMode.Off;
+
+            var exitTrigger = exitGo.AddComponent<SphereCollider>();
+            exitTrigger.isTrigger = true;
+            exitTrigger.radius = 1.55f;
+
+            var exitPortal = exitGo.AddComponent<TownHallPortalTrigger>();
+            exitPortal.Configure(exteriorReturnPos, exteriorReturnYaw, toInterior: false, "🌿  YEŞİL ORMAN", exitRing.transform);
+
+            return intRoot.TransformPoint(new Vector3(0f, 0.25f, -3.2f));
+        }
+
+        private static void AddBoundaryWall(Transform parent, string name, Vector3 localCenter, Vector3 size)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localCenter;
+            var col = go.AddComponent<BoxCollider>();
+            col.size = size;
         }
 
         /// <summary>
@@ -3112,6 +4226,30 @@ namespace LittleStorm.World
         {
             EnsureBiome9AcidMaterials();
             int seed = Mathf.Abs(Mathf.RoundToInt(worldPos.x * 43f + worldPos.z * 89f));
+            int variant = seed % 3;
+
+            var acidPrefab = UnityEngine.Resources.Load<GameObject>($"Biome9_AcidTree_{variant}");
+            if (acidPrefab != null)
+            {
+                var treeObj = Instantiate(acidPrefab, visual);
+                treeObj.name = $"AcidMushroomTree_{variant}";
+                treeObj.transform.localPosition = Vector3.zero;
+                treeObj.transform.localRotation = Quaternion.identity;
+                treeObj.transform.localScale = Vector3.one * 1.06f;
+                foreach (var c in treeObj.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                foreach (var mr in treeObj.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    string n = mr.gameObject.name;
+                    if (n.Contains("Trunk")) mr.sharedMaterial = b9RottedBarkDarkMat;
+                    else if (n.Contains("Cap")) mr.sharedMaterial = b9RottedFoliageGreenMat;
+                    else if (n.Contains("Glow")) mr.sharedMaterial = b9AcidBubbleMat;
+                    else if (n.Contains("Vine")) mr.sharedMaterial = b9HangingVineMat;
+                    mr.shadowCastingMode = ShadowCastingMode.On;
+                    mr.receiveShadows = true;
+                }
+                return;
+            }
+
             var rng = new System.Random(seed);
 
             float crookX = (float)(rng.NextDouble() * 14.0 - 7.0);
@@ -3174,49 +4312,61 @@ namespace LittleStorm.World
             int seed = (orderIndex + 17) * 73856093 ^ (coord.x + 31) * 19349663 ^ (coord.y + 53) * 83492791;
             var rng = new System.Random(seed);
 
-            // Vary lake count per parcel (2 to 5 scattered pools of varying size & shape)
+            // Vary lake count per parcel (2 to 5 scattered organic puddles/pools of widely varying size)
             int targetLakes = 2 + (Mathf.Abs(seed) % 4);
             float surfaceY = centroid.y + TopHeight * 0.5f;
+            var placedLakes = new List<(Vector3 pos, float outerR)>();
 
             for (int i = 0; i < targetLakes; i++)
             {
-                float lakeRadius = 1.45f + (float)rng.NextDouble() * 1.45f; // 1.45m..2.90m
-                if (!TryPickClusteredSpot(centroid, centroid, worldCorners, HexRadius * 0.68f, lakeRadius + 1.0f, lakeRadius + 1.1f, rng, blockedSpots, surfaceY, out Vector3 lakePos))
-                    continue;
+                // Mix of small scattered seepage puddles (0.85m..1.35m) and larger irregular acid pools (1.45m..2.30m)
+                float avgRadius = (i % 2 == 0)
+                    ? 1.35f + (float)rng.NextDouble() * 0.95f
+                    : 0.85f + (float)rng.NextDouble() * 0.55f;
+                float outerR = avgRadius * 1.36f + 0.55f;
 
-                var lakeRoot = new GameObject($"AcidLake_{orderIndex}_{i}").transform;
-                lakeRoot.SetParent(parent, true);
-                lakeRoot.position = new Vector3(lakePos.x, surfaceY + 0.025f, lakePos.z);
-
-                // Irregular multi-lobe organic lake shape (2-4 overlapping flattened lobes)
-                int lobes = 2 + (Mathf.Abs(seed + i * 13) % 3);
-                for (int l = 0; l < lobes; l++)
+                Vector3 lakePos = Vector3.zero;
+                bool found = false;
+                for (int attempt = 0; attempt < 36; attempt++)
                 {
-                    float ang = (float)(rng.NextDouble() * Mathf.PI * 2.0);
-                    float offDist = l == 0 ? 0f : lakeRadius * (0.28f + (float)rng.NextDouble() * 0.34f);
-                    float rx = (l == 0 ? lakeRadius : lakeRadius * (0.58f + (float)rng.NextDouble() * 0.35f)) * 2f;
-                    float rz = rx * (0.72f + (float)rng.NextDouble() * 0.42f);
-                    float yaw = (float)(rng.NextDouble() * 180.0);
-                    Vector3 lPos = new Vector3(Mathf.Cos(ang) * offDist, 0f, Mathf.Sin(ang) * offDist);
+                    if (!TryPickClusteredSpot(centroid, centroid, worldCorners, HexRadius * 0.78f, outerR + 0.35f, outerR + 0.55f, rng, blockedSpots, surfaceY, out Vector3 candidate))
+                        continue;
 
-                    // Corroded dark mud/rock rim slightly wider than the glowing acid
-                    CreatePart(PrimitiveType.Cylinder, $"AcidRim_{l}", lakeRoot, lPos + new Vector3(0f, -0.01f, 0f), new Vector3(rx + 0.42f, 0.032f, rz + 0.42f), new Vector3(0f, yaw, 0f), b9AcidRimMat);
-                    // Glowing toxic acid surface
-                    CreatePart(PrimitiveType.Cylinder, $"AcidPool_{l}", lakeRoot, lPos + new Vector3(0f, 0.012f, 0f), new Vector3(rx, 0.034f, rz), new Vector3(0f, yaw, 0f), b9AcidLiquidMat);
+                    bool overlaps = false;
+                    for (int p = 0; p < placedLakes.Count; p++)
+                    {
+                        Vector3 d = candidate - placedLakes[p].pos;
+                        d.y = 0f;
+                        if (d.magnitude < outerR + placedLakes[p].outerR + 0.75f)
+                        {
+                            overlaps = true;
+                            break;
+                        }
+                    }
+
+                    if (!overlaps)
+                    {
+                        lakePos = candidate;
+                        found = true;
+                        break;
+                    }
                 }
+                if (!found) continue;
 
-                // Scattered glowing acid bubbles on the surface
-                int bubbles = 3 + (Mathf.Abs(seed + i * 7) % 4);
-                for (int b = 0; b < bubbles; b++)
-                {
-                    float bAng = (float)(rng.NextDouble() * Mathf.PI * 2.0);
-                    float bDist = (float)rng.NextDouble() * lakeRadius * 0.72f;
-                    float bSize = 0.14f + (float)rng.NextDouble() * 0.22f;
-                    CreatePart(PrimitiveType.Sphere, $"AcidBubble_{b}", lakeRoot, new Vector3(Mathf.Cos(bAng) * bDist, 0.04f, Mathf.Sin(bAng) * bDist), new Vector3(bSize, bSize * 0.65f, bSize), Vector3.zero, b9AcidBubbleMat);
-                }
+                var lakeGo = new GameObject($"AcidLake_{orderIndex}_{i}");
+                lakeGo.transform.SetParent(parent, true);
+                lakeGo.transform.position = new Vector3(lakePos.x, surfaceY + 0.01f, lakePos.z);
+                lakeGo.transform.rotation = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f);
 
-                // Keep trees & rocks from spawning inside the acid pool
-                blockedSpots.Add((lakePos, lakeRadius + 0.9f));
+                // Continuous organic jagged shoreline mesh (zero circular cylinder / cucumber look!)
+                lakeGo.AddComponent<MeshFilter>().sharedMesh = Biome10VolcanicMeshFactory.BuildOrganicLavaPondMesh(seed + i * 733, avgRadius);
+                var mr = lakeGo.AddComponent<MeshRenderer>();
+                mr.sharedMaterials = new[] { b9AcidRimMat, b9AcidLiquidMat };
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = true;
+
+                placedLakes.Add((lakePos, outerR));
+                blockedSpots.Add((lakePos, outerR + 0.55f));
             }
         }
 
@@ -3236,6 +4386,7 @@ namespace LittleStorm.World
             var visual = new GameObject("Visual").transform;
             visual.SetParent(root.transform, false);
             visual.localScale = Vector3.one * Mathf.Clamp(scale, 0.85f, 1.02f);
+            AssetScaleConfig.Register(root.transform, AssetScaleCategory.Rocks);
 
             if (biome.Index == 3)
             {
@@ -3284,6 +4435,30 @@ namespace LittleStorm.World
                 BuildBiome10VolcanicPrismStone(visual, pos);
                 var b10Node = root.AddComponent<ResourceNode>();
                 b10Node.ConfigureDynamic(biome.StoneId, biome.StoneName, HarvestToolType.Pickaxe, biome.StoneColor, biome.RequiredToolLevel, biome.NodeDurability, 1, 2, biome.StoneRespawnSeconds, visual);
+                return;
+            }
+            if (biome.Index == 10)
+            {
+                // Biome 11 (Ladin Ormanı): Blender-sculpted mossy Nordic granite boulders
+                BuildBiome11AlpineRock(visual, pos);
+                var b11Node = root.AddComponent<ResourceNode>();
+                b11Node.ConfigureDynamic(biome.StoneId, biome.StoneName, HarvestToolType.Pickaxe, biome.StoneColor, biome.RequiredToolLevel, biome.NodeDurability, 1, 2, biome.StoneRespawnSeconds, visual);
+                return;
+            }
+            if (biome.Index == 11)
+            {
+                // Biome 12 (Mercan Resifi): Blender-sculpted porous reef limestone rocks with clam shells & glowing pearls
+                BuildBiome12ReefRock(visual, pos);
+                var b12Node = root.AddComponent<ResourceNode>();
+                b12Node.ConfigureDynamic(biome.StoneId, biome.StoneName, HarvestToolType.Pickaxe, biome.StoneColor, biome.RequiredToolLevel, biome.NodeDurability, 1, 2, biome.StoneRespawnSeconds, visual);
+                return;
+            }
+            if (biome.Index == 12)
+            {
+                // Biome 13 (Lavanta Yaylası): Blender-sculpted sunlit Provencal limestone boulders with lavender sprigs
+                BuildBiome13LimestoneRock(visual, pos);
+                var b13Node = root.AddComponent<ResourceNode>();
+                b13Node.ConfigureDynamic(biome.StoneId, biome.StoneName, HarvestToolType.Pickaxe, biome.StoneColor, biome.RequiredToolLevel, biome.NodeDurability, 1, 2, biome.StoneRespawnSeconds, visual);
                 return;
             }
 
@@ -3409,6 +4584,7 @@ namespace LittleStorm.World
         {
             var go = new GameObject($"LightTower_{id}");
             go.transform.SetParent(parent);
+            AssetScaleConfig.Register(go.transform, AssetScaleCategory.LightTower);
             go.transform.position = pos;
 
             GroundTextureStyle style = ProceduralGroundTextureFactory.GetStyleForBiome(biome);
@@ -3717,6 +4893,7 @@ namespace LittleStorm.World
 
             var go = new GameObject($"ToolShop_{id}");
             go.transform.SetParent(parent);
+            AssetScaleConfig.Register(go.transform, AssetScaleCategory.ToolShop);
             go.transform.position = pos;
 
             Vector3 forward = faceTarget - pos;
@@ -4457,6 +5634,157 @@ namespace LittleStorm.World
         {
             int nextBiome = Mathf.Clamp(HighestSpawnedBiomeIndex + 1, 0, BiomeCatalog.TotalBiomes - 1);
             UnlockUpToBiomeDev(nextBiome, teleportPlayer);
+        }
+
+        public void CaptureState(GameSaveData data)
+        {
+            data.highestSpawnedOrderIndex = highestSpawnedOrderIndex;
+            data.highestUnlockedBiomeIndex = Mathf.Max(data.highestUnlockedBiomeIndex, HighestSpawnedBiomeIndex);
+        }
+
+        private HashSet<int> runicAltarBiomes;
+
+        private bool ShouldBiomeHaveRunicAltar(int biomeIndex, out int parcelIdx)
+        {
+            if (runicAltarBiomes == null)
+            {
+                RunicAltarManager.EnsureInstance();
+                runicAltarBiomes = new HashSet<int>();
+                var rng = new System.Random(worldSeed ^ 0x51A7B3);
+                // First altar arrives early (Biome 1 or 2), then non-sequential 2..4 biome progression steps
+                int cursor = rng.Next(0, 2);
+                while (cursor < BiomeCatalog.TotalBiomes)
+                {
+                    runicAltarBiomes.Add(cursor);
+                    cursor += rng.Next(2, 5);
+                }
+            }
+
+            if (!runicAltarBiomes.Contains(biomeIndex))
+            {
+                parcelIdx = -1;
+                return false;
+            }
+
+            // Place on a scenic mid-parcel (parcel 2 or 3, deterministic per biome)
+            parcelIdx = ((biomeIndex * 7 + worldSeed) & 1) == 0 ? 2 : 3;
+            return true;
+        }
+
+        private void SpawnRunicAltar(
+            Transform parent,
+            Vector3 worldCentroid,
+            Vector3[] worldCorners,
+            BiomeSpec biome,
+            List<(Vector3 pos, float clearance)> blockedSpots)
+        {
+            float surfaceY = worldCentroid.y + TopHeight * 0.5f;
+            Vector3 pos = new Vector3(worldCentroid.x, surfaceY, worldCentroid.z);
+            blockedSpots.Add((pos, 3.6f));
+
+            var go = new GameObject($"RunicAltar_B{biome.Index + 1}");
+            go.transform.SetParent(parent, true);
+            go.transform.position = pos;
+
+            Color runeColor = Color.Lerp(new Color(0.24f, 0.86f, 1.00f), biome.FoliageColor, 0.35f);
+            Material runeGlowMat = new Material(towerGlowMat != null ? towerGlowMat : brassMat);
+            if (runeGlowMat.HasProperty("_BaseColor")) runeGlowMat.SetColor("_BaseColor", runeColor);
+            if (runeGlowMat.HasProperty("_EmissionColor"))
+            {
+                runeGlowMat.EnableKeyword("_EMISSION");
+                runeGlowMat.SetColor("_EmissionColor", runeColor * 1.45f);
+            }
+
+            Material ringMat = new Material(padFillMat != null ? padFillMat : runeGlowMat);
+            if (ringMat.HasProperty("_BaseColor")) ringMat.SetColor("_BaseColor", new Color(runeColor.r, runeColor.g, runeColor.b, 0.72f));
+
+            // Stepped stone dais
+            CreatePart(PrimitiveType.Cylinder, "DaisOuter", go.transform, new Vector3(0f, 0.14f, 0f), new Vector3(3.1f, 0.14f, 3.1f), Vector3.zero, cliffMat);
+            CreatePart(PrimitiveType.Cylinder, "DaisInner", go.transform, new Vector3(0f, 0.30f, 0f), new Vector3(2.2f, 0.14f, 2.2f), Vector3.zero, stoneTemplateMat != null ? stoneTemplateMat : cliffMat);
+
+            // Glowing ground activation ring around the dais
+            var ring = CreatePart(PrimitiveType.Cylinder, "RuneRing", go.transform, new Vector3(0f, 0.05f, 0f), new Vector3(5.8f, 0.025f, 5.8f), Vector3.zero, ringMat);
+            if (ring.TryGetComponent<Collider>(out var ringCol)) Destroy(ringCol);
+
+            // Carved tapered obelisk monolith + glowing rune bands
+            CreatePart(PrimitiveType.Cube, "ObeliskBase", go.transform, new Vector3(0f, 1.05f, 0f), new Vector3(0.95f, 1.35f, 0.95f), new Vector3(0f, 45f, 0f), cliffMat);
+            CreatePart(PrimitiveType.Cube, "ObeliskShaft", go.transform, new Vector3(0f, 2.25f, 0f), new Vector3(0.68f, 1.45f, 0.68f), new Vector3(0f, 45f, 0f), steelMat != null ? steelMat : cliffMat);
+            CreatePart(PrimitiveType.Cube, "RuneBandLow", go.transform, new Vector3(0f, 1.48f, 0f), new Vector3(0.84f, 0.14f, 0.84f), new Vector3(0f, 45f, 0f), runeGlowMat);
+            CreatePart(PrimitiveType.Cube, "RuneBandHigh", go.transform, new Vector3(0f, 2.48f, 0f), new Vector3(0.74f, 0.14f, 0.74f), new Vector3(0f, 45f, 0f), runeGlowMat);
+
+            // 4 flanking mini rune pillars
+            for (int p = 0; p < 4; p++)
+            {
+                float rad = (p * 90f + 45f) * Mathf.Deg2Rad;
+                Vector3 pPos = new Vector3(Mathf.Cos(rad) * 1.45f, 0.65f, Mathf.Sin(rad) * 1.45f);
+                CreatePart(PrimitiveType.Cube, $"MiniPillar_{p}", go.transform, pPos, new Vector3(0.28f, 0.85f, 0.28f), new Vector3(0f, p * 90f, 0f), cliffMat);
+                CreatePart(PrimitiveType.Cube, $"MiniCap_{p}", go.transform, pPos + Vector3.up * 0.46f, new Vector3(0.22f, 0.12f, 0.22f), new Vector3(0f, p * 90f + 45f, 0f), runeGlowMat);
+            }
+
+            // Floating spinning faceted rune crystal above the obelisk
+            var crystal = CreatePart(PrimitiveType.Cube, "FloatingRuneCrystal", go.transform, new Vector3(0f, 3.65f, 0f), new Vector3(0.56f, 0.56f, 0.56f), new Vector3(45f, 0f, 45f), runeGlowMat);
+            if (crystal.TryGetComponent<Collider>(out var cCol)) Destroy(cCol);
+
+            // Deterministic biome-scaled trial quest (Kill Enemies / Gather Resources / Unlock Parcels)
+            var qRng = new System.Random((biome.Index + 1) * 733 + worldSeed);
+            int tier = biome.Index / 3;
+            RunicQuestType qType = (RunicQuestType)(1 + qRng.Next(0, 3));
+            int qTarget = qType switch
+            {
+                RunicQuestType.KillEnemies => 3 + tier * 2,
+                RunicQuestType.GatherResources => 20 + tier * 12,
+                RunicQuestType.UnlockParcels => Mathf.Clamp(2 + tier / 2, 2, 5),
+                _ => 4
+            };
+
+            var station = go.AddComponent<RunicAltarStation>();
+            station.Configure($"runic_altar_b{biome.Index + 1}", biome.Index, qType, qTarget, crystal.transform, runeGlowMat, ringMat, runeColor);
+        }
+
+        private bool isRestoringSave;
+
+        public void RestoreState(GameSaveData data)
+        {
+            if (data == null || parcelPlan == null || parcelPlan.Count == 0) return;
+
+            if (data.highestSpawnedOrderIndex > highestSpawnedOrderIndex)
+            {
+                int targetOrder = Mathf.Min(data.highestSpawnedOrderIndex, parcelPlan.Count - 1);
+                isRestoringSave = true;
+                try
+                {
+                    while (highestSpawnedOrderIndex < targetOrder)
+                    {
+                        if (activeUnlockPadGo != null)
+                        {
+                            Destroy(activeUnlockPadGo);
+                            activeUnlockPadGo = null;
+                        }
+                        SpawnParcel(highestSpawnedOrderIndex + 1);
+                    }
+                }
+                finally
+                {
+                    isRestoringSave = false;
+                }
+
+                if (fogOfWar != null)
+                {
+                    RefreshFrontierFogOfWar(highestSpawnedOrderIndex);
+                }
+            }
+
+            // Spawn player in the center of the highest unlocked biome's main (lamp) parcel
+            int mainParcelOrder = HighestSpawnedBiomeIndex * ParcelsPerBiome;
+            if (mainParcelOrder >= 0 && mainParcelOrder < parcelPlan.Count && parcelPlan[mainParcelOrder].SpawnedRoot != null)
+            {
+                var pc = FindAnyObjectByType<LittleStorm.Player.PlayerController>();
+                if (pc != null)
+                {
+                    Vector3 dest = parcelPlan[mainParcelOrder].SpawnedRoot.position + Vector3.up * (TopHeight * 0.5f + 0.15f);
+                    pc.TeleportTo(dest);
+                }
+            }
         }
 
         private Material GetDangerMaterial()

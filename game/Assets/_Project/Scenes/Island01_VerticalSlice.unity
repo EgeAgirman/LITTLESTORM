@@ -1119,7 +1119,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LittleStorm.Core.SaveSystem
   fileName: littlestorm_save.json
-  autoLoadOnStart: 0
+  autoLoadOnStart: 1
   autoSaveOnApplicationQuit: 1
 --- !u!4 &742209354
 Transform:

@@ -20,6 +20,7 @@ namespace LittleStorm.Core
         private static float noticeTimer;
 
         public static bool IsGameStarted { get; private set; }
+        public static bool IsModalOpen { get; private set; }
 
         [SerializeField] private CarryInventory inventory;
         [SerializeField] private ToolUpgradeSystem toolUpgrades;
@@ -265,7 +266,7 @@ namespace LittleStorm.Core
         {
             if (IsGameStarted) return;
             IsGameStarted = true;
-            isIntroStoryOpen = true;
+            isIntroStoryOpen = false;
             introStoryPage = 0;
             Time.timeScale = 1f;
         }
@@ -520,6 +521,7 @@ namespace LittleStorm.Core
 
         private void OnGUI()
         {
+            IsModalOpen = isBagOpen || isMarketOpen || isArchiveOpen || isSettingsOpen || isIntroStoryOpen;
             EnsureStyles();
 
             float scale = Mathf.Clamp(Mathf.Min(Screen.width / 1280f, Screen.height / 720f), 0.65f, 2.5f);
@@ -675,19 +677,21 @@ namespace LittleStorm.Core
                 int woodCount = inventory.GetCountById(activeSpec.WoodId);
                 int stoneCount = inventory.GetCountById(activeSpec.StoneId);
 
-                Rect woodRect = new Rect(lx, ly, 134f, 34f);
-                Rect stoneRect = new Rect(lx + 142f, ly, 134f, 34f);
+                float chipW = 180f;
+                float chipH = 38f;
+                Rect woodRect = new Rect(lx, ly, chipW, chipH);
+                Rect stoneRect = new Rect(lx + chipW + 8f, ly, chipW, chipH);
 
                 // Wood resource on oak plaque
                 GUI.Box(woodRect, GUIContent.none, chipStyle);
-                if (woodDotTex != null) GUI.DrawTexture(new Rect(woodRect.x + 8f, woodRect.y + 6f, 22f, 22f), woodDotTex);
-                GUI.Label(new Rect(woodRect.x + 34f, woodRect.y + 6f, woodRect.width - 38f, 22f), $"{activeSpec.WoodName}: {woodCount}", textStyle);
+                if (woodDotTex != null) GUI.DrawTexture(new Rect(woodRect.x + 8f, woodRect.y + 8f, 22f, 22f), woodDotTex);
+                GUI.Label(new Rect(woodRect.x + 34f, woodRect.y + 6f, woodRect.width - 38f, 26f), $"{activeSpec.WoodName}: {woodCount}", textStyle);
 
                 // Stone resource on chiseled mossy stone plaque
                 GUI.Box(stoneRect, GUIContent.none, pillStyle);
-                if (stoneDotTex != null) GUI.DrawTexture(new Rect(stoneRect.x + 8f, stoneRect.y + 6f, 22f, 22f), stoneDotTex);
-                GUI.Label(new Rect(stoneRect.x + 34f, stoneRect.y + 6f, stoneRect.width - 38f, 22f), $"{activeSpec.StoneName}: {stoneCount}", textStyle);
-                ly += 40f;
+                if (stoneDotTex != null) GUI.DrawTexture(new Rect(stoneRect.x + 8f, stoneRect.y + 8f, 22f, 22f), stoneDotTex);
+                GUI.Label(new Rect(stoneRect.x + 34f, stoneRect.y + 6f, stoneRect.width - 38f, 26f), $"{activeSpec.StoneName}: {stoneCount}", textStyle);
+                ly += chipH + 6f;
 
                 if (unlockedBiomeIdx > 0)
                 {
@@ -696,8 +700,9 @@ namespace LittleStorm.Core
                     int ps = inventory.GetCountById(prev.StoneId);
                     if (pw > 0 || ps > 0)
                     {
-                        GUI.Box(new Rect(lx, ly, rowW, 26f), $"  B.{unlockedBiomeIdx}  {prev.WoodName}: {pw}  ·  {prev.StoneName}: {ps}", pillStyle);
-                        ly += 32f;
+                        float prevW = Mathf.Max(rowW, chipW * 2f + 8f);
+                        GUI.Box(new Rect(lx, ly, prevW, 32f), $"  B.{unlockedBiomeIdx}  {prev.WoodName}: {pw}  ·  {prev.StoneName}: {ps}", pillStyle);
+                        ly += 38f;
                     }
                 }
             }
@@ -1038,26 +1043,11 @@ namespace LittleStorm.Core
             if (IsGameStarted)
             {
                 GUILayout.Space(8);
-                GUILayout.BeginHorizontal();
                 if (GUILayout.Button("▶  Oyuna Devam Et", pillSafeStyle, GUILayout.Height(36)))
                 {
                     isSettingsOpen = false;
                     confirmNewGame = false;
                 }
-                GUILayout.Space(8);
-                if (GUILayout.Button("💾  Şimdi Kaydet", smallButtonStyle, GUILayout.Width(160), GUILayout.Height(36)))
-                {
-                    if (SaveSystem.Instance != null)
-                    {
-                        SaveSystem.Instance.Save();
-                        ShowNotice("💾 Oyun başarıyla kaydedildi!");
-                    }
-                    else
-                    {
-                        ShowNotice("Kayıt sistemi hazır değil.");
-                    }
-                }
-                GUILayout.EndHorizontal();
 
                 GUILayout.Space(6);
                 if (!confirmNewGame)

@@ -127,6 +127,73 @@ namespace LittleStorm.World
                                     h += fMask * 0.12f;
                                 }
                             }
+                            // Biome 11 (Ladin Ormanı): Nordic alpine pine-needle floor + deep spruce moss & warm bark humus
+                            else if (biome.Index == 10)
+                            {
+                                Color deepPineMoss = new Color(0.16f, 0.40f, 0.22f);
+                                Color freshAlpineMoss = new Color(0.24f, 0.54f, 0.28f);
+                                Color pineNeedleSoil = new Color(0.36f, 0.24f, 0.14f);
+                                Color warmNeedleFleck = new Color(0.52f, 0.34f, 0.18f);
+
+                                float mossBed = Mathf.SmoothStep(0.32f, 0.78f, nMacro * 0.62f + nMid * 0.38f);
+                                c = Color.Lerp(pineNeedleSoil, deepPineMoss, mossBed);
+                                c = Color.Lerp(c, freshAlpineMoss, tuft * mossBed * 0.55f);
+
+                                float needleNoise = TileableNoise(u * 1.4f, v * 1.4f, 34, seed + 1117);
+                                if (needleNoise > 0.68f)
+                                {
+                                    float nMask = Mathf.InverseLerp(0.68f, 0.88f, needleNoise);
+                                    c = Color.Lerp(c, warmNeedleFleck, nMask * 0.58f);
+                                    h += nMask * 0.10f;
+                                }
+                            }
+                            // Biome 12 (Mercan Resifi): sunlit tropical coral sand ripples + turquoise tide shallows & shell flecks
+                            else if (biome.Index == 11)
+                            {
+                                Color warmReefSand = new Color(0.92f, 0.86f, 0.68f);
+                                Color wetLagoonTeal = new Color(0.24f, 0.78f, 0.76f);
+                                Color deepTurquoise = new Color(0.14f, 0.64f, 0.68f);
+                                Color coralShellFleck = new Color(0.98f, 0.56f, 0.58f);
+
+                                float ripple = Mathf.Sin((u * 10f + nMid * 1.8f) * Mathf.PI * 2f) * 0.5f + 0.5f;
+                                float tideZone = Mathf.SmoothStep(0.34f, 0.78f, nMacro * 0.65f + nMid * 0.35f);
+                                c = Color.Lerp(warmReefSand, wetLagoonTeal, tideZone * 0.72f);
+                                c = Color.Lerp(c, deepTurquoise, Mathf.SmoothStep(0.62f, 0.92f, tideZone) * 0.45f);
+                                c = Color.Lerp(c, Color.white, ripple * 0.08f);
+
+                                float shellNoise = TileableNoise(u * 1.5f, v * 1.5f, 36, seed + 1223);
+                                if (shellNoise > 0.78f)
+                                {
+                                    float sMask = Mathf.InverseLerp(0.78f, 0.94f, shellNoise);
+                                    c = Color.Lerp(c, coralShellFleck, sMask * 0.65f);
+                                }
+                                h += ripple * 0.12f - tideZone * 0.08f;
+                            }
+                            // Biome 13 (Lavanta Yaylası): sunlit Provencal meadow grass + purple lavender rows & golden wildflower flecks
+                            else if (biome.Index == 12)
+                            {
+                                Color warmMeadow = new Color(0.44f, 0.70f, 0.30f);
+                                Color sunGrass = new Color(0.58f, 0.78f, 0.34f);
+                                Color deepLavender = new Color(0.50f, 0.24f, 0.82f);
+                                Color softLavender = new Color(0.70f, 0.44f, 0.96f);
+                                Color goldenBloom = new Color(1.00f, 0.82f, 0.20f);
+
+                                c = Color.Lerp(warmMeadow, sunGrass, Mathf.SmoothStep(0.25f, 0.82f, nMacro * 0.6f + tuft * 0.4f));
+
+                                float lavBed = TileableNoise(u, v, 7, seed + 1319);
+                                float lavFine = TileableNoise(u, v, 24, seed + 1327);
+                                float lavMask = Mathf.SmoothStep(0.46f, 0.76f, lavBed * 0.65f + lavFine * 0.35f);
+                                Color lavCol = Color.Lerp(deepLavender, softLavender, lavFine);
+                                c = Color.Lerp(c, lavCol, lavMask * 0.72f);
+
+                                float goldNoise = TileableNoise(u + 0.23f, v + 0.41f, 32, seed + 1361);
+                                if (goldNoise > 0.80f && lavMask < 0.35f)
+                                {
+                                    float gMask = Mathf.InverseLerp(0.80f, 0.94f, goldNoise);
+                                    c = Color.Lerp(c, goldenBloom, gMask * 0.75f);
+                                }
+                                h += lavMask * 0.14f + tuft * 0.08f;
+                            }
                             else
                             {
                                 float flowerNoise = TileableNoise(u, v, 28, seed + 521);

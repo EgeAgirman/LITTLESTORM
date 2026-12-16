@@ -32,7 +32,7 @@ namespace LittleStorm.World
         {
             "Yeşil Çayır", "Meşe Korusu", "Kireç Yaylası", "Kızıl Çam Ormanı", "Granit Sırtı",
             "Karanlık Bataklık", "Şeker Diyarı", "Kuru Bozkır", "Asit Vadisi", "Lav & Kül Ovası",
-            "Ladin Ormanı", "Zümrüt Bataklığı", "Altın Savan", "Gümüş Dağları", "Fırtına Bazaltı",
+            "Ladin Ormanı", "Mercan Resifi", "Lavanta Yaylası", "Gümüş Dağları", "Fırtına Bazaltı",
             "Obsidyen Geçidi", "Buzul Kıyısı", "Kuzey Tundra", "Kristal Mağarası", "Ametist Çölü",
             "Kızıl Kanyon", "Sülfür Krateri", "Safir Gölü", "Karanlık Orman", "Titanyum Platosu",
             "Yakut Zirvesi", "Kobalt Koyu", "Mistik Mantarlık", "Lav Kıyısı", "Gölge Vadisi",
@@ -152,12 +152,26 @@ namespace LittleStorm.World
                 foliage = new Color(1.00f, 0.32f, 0.04f);
                 stone = new Color(0.98f, 0.24f, 0.04f);
             }
-            else if (idx == 10) // Ladin Ormanı — deep pine emerald
+            else if (idx == 10) // Ladin Ormanı — Nordic pine-needle moss & alpine granite
             {
-                ground = new Color(0.18f, 0.56f, 0.36f);
-                bark = new Color(0.30f, 0.16f, 0.08f);
-                foliage = new Color(0.10f, 0.46f, 0.22f);
-                stone = new Color(0.28f, 0.22f, 0.18f);
+                ground = new Color(0.22f, 0.44f, 0.24f);
+                bark = new Color(0.34f, 0.20f, 0.11f);
+                foliage = new Color(0.14f, 0.48f, 0.26f);
+                stone = new Color(0.44f, 0.46f, 0.48f);
+            }
+            else if (idx == 11) // Mercan Resifi — sunlit tropical turquoise seabed & vibrant coral
+            {
+                ground = new Color(0.42f, 0.80f, 0.76f);
+                bark = new Color(0.76f, 0.72f, 0.62f);
+                foliage = new Color(0.96f, 0.36f, 0.40f);
+                stone = new Color(0.78f, 0.75f, 0.66f);
+            }
+            else if (idx == 12) // Lavanta Yaylası — sunlit Provencal lavender & golden meadow
+            {
+                ground = new Color(0.46f, 0.72f, 0.34f);
+                bark = new Color(0.36f, 0.24f, 0.15f);
+                foliage = new Color(0.20f, 0.50f, 0.28f);
+                stone = new Color(0.86f, 0.80f, 0.68f);
             }
 
             // Snappy, mobile-friendly respawn durations scaling proportionally across all 50 biomes

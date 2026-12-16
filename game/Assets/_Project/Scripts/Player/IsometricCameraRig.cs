@@ -53,6 +53,14 @@ namespace LittleStorm.Player
             shakeIntensity = Mathf.Clamp01(shakeIntensity + amount * 0.35f);
         }
 
+        public void SnapToTarget()
+        {
+            if (target == null) return;
+            followVelocity = Vector3.zero;
+            transform.position = target.position + offset;
+            transform.rotation = fixedRotation;
+        }
+
         private void LateUpdate()
         {
             if (target == null) return;

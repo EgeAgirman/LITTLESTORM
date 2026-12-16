@@ -580,10 +580,17 @@ namespace LittleStorm.World
             };
         }
 
-        public void RevealParcel(Vector2Int coord, Vector3? revealFromWorldPos = null)
+        public void RevealParcel(Vector2Int coord, Vector3? revealFromWorldPos = null, bool instant = false)
         {
             if (!canopies.TryGetValue(coord, out FogCanopy canopy)) return;
             canopies.Remove(coord);
+
+            if (instant)
+            {
+                if (canopy.Root != null)
+                    Destroy(canopy.Root.gameObject);
+                return;
+            }
 
             // Calculate linear sweep direction from the unlocked neighbor/player side toward the far edge of this parcel!
             if (revealFromWorldPos.HasValue)
@@ -641,45 +648,66 @@ namespace LittleStorm.World
             sr.SetPropertyBlock(sharedMpb);
         }
 
+        private Camera cachedMainCam;
+
         private void Update()
         {
             UpdateCloudRotation();
             float now = Time.time;
+            bool skipIdleClouds = Application.isMobilePlatform && (Time.frameCount & 1) == 1;
+            if (cachedMainCam == null) cachedMainCam = Camera.main;
+            Vector3 camPos = cachedMainCam != null ? cachedMainCam.transform.position : Vector3.zero;
+            bool hasCam = cachedMainCam != null;
+            float animCullSqr = Application.isMobilePlatform ? 56f * 56f : 76f * 76f;
+            float hideCullSqr = Application.isMobilePlatform ? 74f * 74f : 96f * 96f;
 
-            foreach (var kvp in canopies)
+            if (!skipIdleClouds)
             {
-                FogCanopy c = kvp.Value;
-                if (c.Root == null || c.Sheets == null) continue;
-
-                float fadeK = 1f;
-                if (c.FadeInTimer < FadeInDuration)
+                foreach (var kvp in canopies)
                 {
-                    c.FadeInTimer = Mathf.Min(FadeInDuration, c.FadeInTimer + Time.deltaTime);
-                    fadeK = Mathf.SmoothStep(0f, 1f, c.FadeInTimer / FadeInDuration);
-                }
+                    FogCanopy c = kvp.Value;
+                    if (c.Root == null || c.Sheets == null) continue;
 
-                for (int i = 0; i < c.Sheets.Length; i++)
-                {
-                    ref CloudLayerSheet s = ref c.Sheets[i];
-                    if (s.Transform == null) continue;
-
-                    float t = now * s.DriftSpeed + s.Phase;
-                    Vector3 offset = new Vector3(
-                        Mathf.Sin(t) * s.DriftRadius,
-                        Mathf.Cos(t * 0.9f) * 0.12f,
-                        Mathf.Cos(t * 0.78f) * s.DriftRadius);
-
-                    s.Transform.localPosition = s.BaseLocalPos + offset;
-                    s.Transform.rotation = cachedCloudRot * Quaternion.Euler(0f, 0f, s.BaseRoll + Mathf.Sin(t * 0.32f) * 4f);
-
-                    float breathe = 1f + Mathf.Sin(t * 0.7f) * 0.035f;
-                    s.Transform.localScale = s.BaseScale * breathe;
-
-                    if (s.Renderer != null)
+                    if (hasCam)
                     {
-                        Color col = s.BaseColor;
-                        col.a = s.TargetAlpha * fadeK;
-                        s.Renderer.color = col;
+                        float dx = c.WorldCenter.x - camPos.x;
+                        float dz = c.WorldCenter.z - camPos.z;
+                        float d2 = dx * dx + dz * dz;
+                        bool shouldShow = d2 <= hideCullSqr;
+                        if (c.Root.gameObject.activeSelf != shouldShow) c.Root.gameObject.SetActive(shouldShow);
+                        if (!shouldShow || d2 > animCullSqr) continue;
+                    }
+
+                    float fadeK = 1f;
+                    if (c.FadeInTimer < FadeInDuration)
+                    {
+                        c.FadeInTimer = Mathf.Min(FadeInDuration, c.FadeInTimer + Time.deltaTime * (Application.isMobilePlatform ? 2f : 1f));
+                        fadeK = Mathf.SmoothStep(0f, 1f, c.FadeInTimer / FadeInDuration);
+                    }
+
+                    for (int i = 0; i < c.Sheets.Length; i++)
+                    {
+                        ref CloudLayerSheet s = ref c.Sheets[i];
+                        if (s.Transform == null) continue;
+
+                        float t = now * s.DriftSpeed + s.Phase;
+                        Vector3 offset = new Vector3(
+                            Mathf.Sin(t) * s.DriftRadius,
+                            Mathf.Cos(t * 0.9f) * 0.12f,
+                            Mathf.Cos(t * 0.78f) * s.DriftRadius);
+
+                        s.Transform.localPosition = s.BaseLocalPos + offset;
+                        s.Transform.rotation = cachedCloudRot * Quaternion.Euler(0f, 0f, s.BaseRoll + Mathf.Sin(t * 0.32f) * 4f);
+
+                        float breathe = 1f + Mathf.Sin(t * 0.7f) * 0.035f;
+                        s.Transform.localScale = s.BaseScale * breathe;
+
+                        if (s.Renderer != null)
+                        {
+                            Color col = s.BaseColor;
+                            col.a = s.TargetAlpha * fadeK;
+                            s.Renderer.color = col;
+                        }
                     }
                 }
             }

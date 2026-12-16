@@ -177,24 +177,27 @@ namespace LittleStorm.Player
                 }
                 if (!hasBounds) continue;
 
-                // Objects tall enough to obscure the character (trees, market/blacksmith stalls, towers)
-                bool tallEnough = totalBounds.size.y >= playerHeightThreshold &&
-                                  totalBounds.max.y >= target.position.y + 1.35f;
+                bool isTree = IsTreeRoot(root);
+
+                // Objects tall enough to obscure the character (trees, towers, tall landmarks)
+                float minH = isTree ? 1.15f : playerHeightThreshold;
+                bool tallEnough = totalBounds.size.y >= minH &&
+                                  totalBounds.max.y >= target.position.y + (isTree ? 1.05f : 1.35f);
                 if (!tallEnough) continue;
 
                 // Only fade objects when the player is actually close behind them (never from far away)
                 Vector3 closestPt = totalBounds.ClosestPoint(target.position);
                 Vector3 flatDelta = closestPt - target.position;
                 flatDelta.y = 0f;
-                if (flatDelta.magnitude > maxPlayerToObstacleDistance) continue;
+                if (flatDelta.magnitude > (isTree ? maxPlayerToObstacleDistance + 0.8f : maxPlayerToObstacleDistance)) continue;
 
                 // Strictly ignore objects whose base/center is behind the player relative to the camera!
                 // (Prevents fading when the player stands IN FRONT of a tree or market)
                 float rootDepth = Vector3.Dot(root.position - camPos, rayDir);
                 float centerDepth = Vector3.Dot(totalBounds.center - camPos, rayDir);
-                if (Mathf.Min(rootDepth, centerDepth) >= distToPlayer - 0.45f) continue;
+                if (Mathf.Min(rootDepth, centerDepth) >= distToPlayer - 0.35f) continue;
 
-                if (!BoundsBlockSightline(totalBounds, camPos, rayDir, distToPlayer)) continue;
+                if (!BoundsBlockSightline(totalBounds, camPos, rayDir, distToPlayer, isTree ? 0.34f : 0.18f)) continue;
 
                 for (int rIdx = 0; rIdx < renderers.Length; rIdx++)
                 {
@@ -232,10 +235,19 @@ namespace LittleStorm.Player
             return cur;
         }
 
-        private static bool BoundsBlockSightline(Bounds b, Vector3 camPos, Vector3 rayDir, float distToPlayer)
+        private static bool IsTreeRoot(Transform root)
+        {
+            if (root == null) return false;
+            if (root.name.StartsWith("Tree_")) return true;
+            if (root.TryGetComponent<ResourceNode>(out var node) && node.RequiredTool == HarvestToolType.Axe)
+                return true;
+            return false;
+        }
+
+        private static bool BoundsBlockSightline(Bounds b, Vector3 camPos, Vector3 rayDir, float distToPlayer, float expandAmount = 0.18f)
         {
             Bounds expanded = b;
-            expanded.Expand(0.18f);
+            expanded.Expand(expandAmount);
 
             Ray ray = new Ray(camPos, rayDir);
             if (!expanded.IntersectRay(ray, out float hitDist))
@@ -243,12 +255,15 @@ namespace LittleStorm.Player
                 return false;
             }
 
-            return hitDist > 0.35f && hitDist < distToPlayer - 0.55f;
+            return hitDist > 0.35f && hitDist < distToPlayer - 0.45f;
         }
 
         private static bool IsRockOrMineral(Transform root)
         {
             if (root == null) return false;
+            // Trees in EVERY biome (including Crystal/Stone/Mineral named woods) must ALWAYS fade!
+            if (IsTreeRoot(root)) return false;
+
             if (root.TryGetComponent<ToolShopStation>(out _)) return true;
             if (root.GetComponentInChildren<ToolShopStation>(true) != null) return true;
             if (root.TryGetComponent<RockDestructionStages>(out _)) return true;
@@ -262,8 +277,8 @@ namespace LittleStorm.Player
                    n.Contains("Pebble") || n.Contains("Cliff") || n.Contains("ToolShop") ||
                    n.Contains("Shop") || n.Contains("Market") || n.Contains("Blacksmith") ||
                    n.Contains("Pyramid") || n.Contains("Volcano") || n.Contains("LavaPond") ||
-                   n.Contains("AcidLake") || n.Contains("SwampPond") || n.Contains("Temple") || n.Contains("Pagoda") ||
-                   n.Contains("MasterStatue") || n.Contains("Observatory") || n.Contains("SwampHut");
+                   n.Contains("AcidLake") || n.Contains("SwampPond") || n.Contains("LagoonPool") || n.Contains("Temple") || n.Contains("Pagoda") ||
+                   n.Contains("MasterStatue") || n.Contains("Observatory") || n.Contains("SwampHut") || n.Contains("NordicCabin") || n.Contains("SunkenShip") || n.Contains("Windmill") || n.Contains("TownHall");
         }
 
         private static bool IsIgnoredGroundOrFog(string objName)
@@ -300,6 +315,14 @@ namespace LittleStorm.Player
                 {
                     if (originalByUpgraded.TryGetValue(src, out Material realOrig) && realOrig != null)
                         trueOrigMats[i] = realOrig;
+                    anyUpgraded = true;
+                    continue;
+                }
+
+                // Custom leaf shaders (Autumn Maple, Sakura, Crystal Foliage) natively support _OcclusionFade via MPB!
+                if (src.HasProperty(OcclusionFadeId))
+                {
+                    swappedMats[i] = src;
                     anyUpgraded = true;
                     continue;
                 }

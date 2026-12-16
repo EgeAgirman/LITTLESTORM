@@ -18,7 +18,8 @@ namespace LittleStorm.World
         public void Configure(Transform player, float cullDistance = 70f)
         {
             playerTransform = player;
-            cullDistanceSqr = cullDistance * cullDistance;
+            float effectiveDist = Application.isMobilePlatform ? Mathf.Min(cullDistance, 48f) : cullDistance;
+            cullDistanceSqr = effectiveDist * effectiveDist;
         }
 
         public void RegisterParcel(Transform parcelRoot, Vector3 worldCenter)

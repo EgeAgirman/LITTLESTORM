@@ -32,7 +32,7 @@ namespace LittleStorm.Player
 
         private void Update()
         {
-            if (!GameplayHUD.IsGameStarted)
+            if (!GameplayHUD.IsGameStarted || GameplayHUD.IsModalOpen)
             {
                 ResetStick();
                 return;

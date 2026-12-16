@@ -12,6 +12,10 @@ namespace LittleStorm.Core
         public Vector3 safeRespawnPosition;
         public bool hasSafeRespawn;
 
+        public bool hasPlayerPosition;
+        public Vector3 playerPosition;
+        public float playerYaw;
+
         public List<ResourceAmountEntry> carriedResources = new();
         public List<ZoneSaveEntry> zones = new();
         public List<StationSaveEntry> stations = new();
@@ -29,6 +33,14 @@ namespace LittleStorm.Core
         public int pickaxeLevel = 1;
         public int highestUnlockedBiomeIndex = 0;
         public int highestSpawnedOrderIndex = -1;
+
+        public int runicHealthLevel;
+        public int runicAttackLevel;
+        public List<string> completedRunicAltarIds = new();
+        public string activeRunicAltarId;
+        public int activeRunicQuestType;
+        public int activeRunicQuestProgress;
+        public int activeRunicQuestTarget;
     }
 
     [Serializable]

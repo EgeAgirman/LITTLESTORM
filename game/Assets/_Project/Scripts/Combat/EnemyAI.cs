@@ -439,6 +439,7 @@ namespace LittleStorm.Combat
             }
 
             OnDefeated?.Invoke(this);
+            LittleStorm.Progression.RunicAltarManager.NotifyEnemyDefeated();
             gameObject.SetActive(false);
         }
     }

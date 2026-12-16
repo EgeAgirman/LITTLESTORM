@@ -142,6 +142,7 @@ namespace LittleStorm.Resources
             pickupPopTimer = 1f;
             RebuildVisualStack();
             OnInventoryChanged?.Invoke(id, countsById[id]);
+            LittleStorm.Progression.RunicAltarManager.NotifyResourceGathered(amount);
             return amount;
         }
 

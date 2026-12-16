@@ -8,6 +8,7 @@ Shader "LittleStorm/URP_CrystalFoliageLeaf"
         _WindSpeed("Shimmer Speed", Float) = 1.6
         _WindAmp("Wind Flutter", Float) = 0.055
         _Cutoff("Alpha Cutoff", Range(0.1, 0.9)) = 0.42
+        _OcclusionFade("Occlusion Fade", Range(0, 1)) = 0.0
     }
 
     SubShader
@@ -62,6 +63,7 @@ Shader "LittleStorm/URP_CrystalFoliageLeaf"
                 float _WindSpeed;
                 float _WindAmp;
                 half  _Cutoff;
+                half  _OcclusionFade;
             CBUFFER_END
 
             // Sharp faceted diamond-crystal leaf silhouette
@@ -109,6 +111,19 @@ Shader "LittleStorm/URP_CrystalFoliageLeaf"
 
                 clip(m - _Cutoff);
 
+                if (_OcclusionFade > 0.002h)
+                {
+                    static const float bayer4x4[16] = {
+                         0.0/16.0,  8.0/16.0,  2.0/16.0, 10.0/16.0,
+                        12.0/16.0,  4.0/16.0, 14.0/16.0,  6.0/16.0,
+                         3.0/16.0, 11.0/16.0,  1.0/16.0,  9.0/16.0,
+                        15.0/16.0,  7.0/16.0, 13.0/16.0,  5.0/16.0
+                    };
+                    int2 px = int2(IN.positionCS.xy) & 3;
+                    float thresh = bayer4x4[px.y * 4 + px.x];
+                    clip((1.0 - _OcclusionFade * 0.72) - thresh);
+                }
+
                 float3 N = normalize(IN.normalWS);
                 Light mainLight = GetMainLight(TransformWorldToShadowCoord(IN.positionWS));
                 half wrapNdotL = saturate((half)(dot(N, mainLight.direction) * 0.5 + 0.5));
@@ -122,6 +137,49 @@ Shader "LittleStorm/URP_CrystalFoliageLeaf"
                 half3 color = albedo * lit * shimmer;
                 color = MixFog(color, IN.fogFactor);
                 return half4(color, 1.0h);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            ZWrite On ZTest LEqual ColorMask 0
+            Cull Off
+
+            HLSLPROGRAM
+            #pragma vertex ShadowVert
+            #pragma fragment ShadowFrag
+            #pragma multi_compile_instancing
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+            float3 _LightDirection;
+            half _Cutoff;
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            Varyings ShadowVert(Attributes IN)
+            {
+                Varyings OUT;
+                UNITY_SETUP_INSTANCE_ID(IN);
+                UNITY_TRANSFER_INSTANCE_ID(IN, OUT);
+                float3 posWS = TransformObjectToWorld(IN.positionOS.xyz);
+                float3 normWS = TransformObjectToWorldNormal(IN.normalOS);
+                float4 posCS = TransformWorldToHClip(ApplyShadowBias(posWS, normWS, _LightDirection));
+                #if UNITY_REVERSED_Z
+                    posCS.z = min(posCS.z, UNITY_NEAR_CLIP_VALUE);
+                #else
+                    posCS.z = max(posCS.z, UNITY_NEAR_CLIP_VALUE);
+                #endif
+                OUT.positionCS = posCS;
+                OUT.uv = IN.uv;
+                return OUT;
+            }
+            half4 ShadowFrag(Varyings IN) : SV_Target
+            {
+                float d = length(IN.uv - 0.5);
+                clip((1.0 - smoothstep(0.26, 0.45, d)) - _Cutoff);
+                return 0;
             }
             ENDHLSL
         }

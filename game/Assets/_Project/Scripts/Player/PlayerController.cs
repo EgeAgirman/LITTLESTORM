@@ -5,7 +5,7 @@ using UnityEngine;
 namespace LittleStorm.Player
 {
     [RequireComponent(typeof(CharacterController))]
-    public class PlayerController : MonoBehaviour
+    public class PlayerController : MonoBehaviour, ISaveable
     {
         [Header("References")]
         [SerializeField] private PlayerStats stats;
@@ -157,7 +157,7 @@ namespace LittleStorm.Player
 
         private void Update()
         {
-            if (!GameplayHUD.IsGameStarted)
+            if (!GameplayHUD.IsGameStarted || controller == null || !controller.enabled)
             {
                 if (animator != null)
                 {
@@ -262,11 +262,28 @@ namespace LittleStorm.Player
 
         public void TeleportTo(Vector3 position)
         {
-            controller.enabled = false;
+            if (controller != null) controller.enabled = false;
             transform.position = position;
-            controller.enabled = true;
+            if (controller != null) controller.enabled = true;
             verticalVelocity = 0f;
             dashTimer = 0f;
+
+            var camRig = FindAnyObjectByType<IsometricCameraRig>();
+            if (camRig != null) camRig.SnapToTarget();
+        }
+
+        public void CaptureState(GameSaveData data)
+        {
+            if (LittleStorm.World.TownHallPortalTrigger.IsPlayerInsideTownHall) return;
+
+            data.hasPlayerPosition = true;
+            data.playerPosition = transform.position;
+            data.playerYaw = transform.eulerAngles.y;
+        }
+
+        public void RestoreState(GameSaveData data)
+        {
+            // Spawn position on load is handled by ArchipelagoWorldGenerator (center of highest unlocked biome's lamp parcel)
         }
     }
 }

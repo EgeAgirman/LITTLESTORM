@@ -48,6 +48,15 @@ namespace LittleStorm.Core
         private float storyHarvestMultiplierBonus;
         private float progressionMaxHealth;
 
+        private float templeCombatDamage;
+        private float templeMoveSpeed;
+        private float templeDashReduction;
+        private float templeStormResistance;
+        private float templeHarvestBonus;
+
+        private float altarMaxHealth;
+        private float altarCombatDamage;
+
         public event Action OnStatsChanged;
 
         private void Awake()
@@ -74,6 +83,13 @@ namespace LittleStorm.Core
             storyAnomalyResistance = 0f;
             storyHarvestMultiplierBonus = 0f;
             progressionMaxHealth = 0f;
+            templeCombatDamage = 0f;
+            templeMoveSpeed = 0f;
+            templeDashReduction = 0f;
+            templeStormResistance = 0f;
+            templeHarvestBonus = 0f;
+            altarMaxHealth = 0f;
+            altarCombatDamage = 0f;
 
             RecalculateTotals();
         }
@@ -124,18 +140,40 @@ namespace LittleStorm.Core
             RecalculateTotals();
         }
 
+        public void AddTempleBlessing(
+            float combatDamageBonus,
+            float moveSpeedBonus,
+            float dashCooldownReduction,
+            float stormResistanceBonus,
+            float harvestMultiplierBonus)
+        {
+            templeCombatDamage += combatDamageBonus;
+            templeMoveSpeed += moveSpeedBonus;
+            templeDashReduction += dashCooldownReduction;
+            templeStormResistance += stormResistanceBonus;
+            templeHarvestBonus += harvestMultiplierBonus;
+            RecalculateTotals();
+        }
+
+        public void ApplyRunicAltarBonuses(float maxHealthBonus, float combatDamageBonus)
+        {
+            altarMaxHealth = Mathf.Max(0f, maxHealthBonus);
+            altarCombatDamage = Mathf.Max(0f, combatDamageBonus);
+            RecalculateTotals();
+        }
+
         private void RecalculateTotals()
         {
             HarvestDamage = baseHarvestDamage + upgradeHarvestDamage;
-            CombatDamage = baseCombatDamage + upgradeCombatDamage + storyCombatDamage;
+            CombatDamage = baseCombatDamage + upgradeCombatDamage + storyCombatDamage + templeCombatDamage + altarCombatDamage;
             CarryCapacity = Mathf.Max(4, baseCarryCapacity + upgradeCarryCapacity);
             MagnetRadius = Mathf.Max(1.5f, baseMagnetRadius + upgradeMagnetRadius);
-            MoveSpeed = Mathf.Max(3f, baseMoveSpeed + upgradeMoveSpeed + storyMoveSpeed);
-            DashCooldown = Mathf.Max(0.45f, baseDashCooldown - upgradeDashCooldownReduction - storyDashCooldownReduction);
-            StormResistance = Mathf.Clamp(baseStormResistance + upgradeStormResistance + storyStormResistance, 0f, 0.85f);
+            MoveSpeed = Mathf.Max(3f, baseMoveSpeed + upgradeMoveSpeed + storyMoveSpeed + templeMoveSpeed);
+            DashCooldown = Mathf.Max(0.45f, baseDashCooldown - upgradeDashCooldownReduction - storyDashCooldownReduction - templeDashReduction);
+            StormResistance = Mathf.Clamp(baseStormResistance + upgradeStormResistance + storyStormResistance + templeStormResistance, 0f, 0.85f);
             AnomalyResistance = Mathf.Clamp(storyAnomalyResistance, 0f, 0.78f);
-            HarvestPowerMultiplier = 1f + Mathf.Max(0f, storyHarvestMultiplierBonus);
-            MaxHealth = Mathf.Clamp(baseMaxHealth + upgradeMaxHealth + storyMaxHealth + progressionMaxHealth, 50f, 100f);
+            HarvestPowerMultiplier = 1f + Mathf.Max(0f, storyHarvestMultiplierBonus + templeHarvestBonus);
+            MaxHealth = Mathf.Clamp(baseMaxHealth + upgradeMaxHealth + storyMaxHealth + progressionMaxHealth, 50f, 100f) + altarMaxHealth;
             OnStatsChanged?.Invoke();
         }
     }

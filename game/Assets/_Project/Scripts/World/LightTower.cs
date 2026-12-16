@@ -72,7 +72,12 @@ namespace LittleStorm.World
             if (parcelSpotLight != null) baseSpotRange = Mathf.Max(12f, parcelSpotLight.range);
             biomeNightFillLight = nightFillLight;
             glowRenderer = lanternRenderer;
-            if (glowRenderer != null) glowMaterial = glowRenderer.material;
+            if (glowRenderer != null)
+            {
+                glowMaterial = glowRenderer.material;
+                if (glowMaterial != null && glowMaterial.HasProperty("_EmissionColor"))
+                    glowMaterial.EnableKeyword("_EMISSION");
+            }
             haloRenderer = auraHalo;
             if (haloRenderer != null)
             {
@@ -100,8 +105,24 @@ namespace LittleStorm.World
             else DeactivateTower();
         }
 
+        private static Camera cachedCam;
+
         private void Update()
         {
+            if (cachedCam == null) cachedCam = Camera.main;
+            if (cachedCam != null)
+            {
+                Vector3 d = transform.position - cachedCam.transform.position;
+                float maxDist = Application.isMobilePlatform ? 56f : 78f;
+                if (d.x * d.x + d.z * d.z > maxDist * maxDist)
+                {
+                    if (beaconLight != null && beaconLight.enabled) beaconLight.enabled = false;
+                    if (parcelSpotLight != null && parcelSpotLight.enabled) parcelSpotLight.enabled = false;
+                    if (biomeNightFillLight != null && biomeNightFillLight.enabled) biomeNightFillLight.enabled = false;
+                    return;
+                }
+            }
+
             float target = IsActive ? 1f : 0f;
             if (!Mathf.Approximately(litProgress, target))
             {
@@ -173,11 +194,15 @@ namespace LittleStorm.World
 
             if (parcelSpotLight != null)
             {
-                parcelSpotLight.enabled = eased > 0.01f;
-                parcelSpotLight.color = litColor;
-                float spotDayNightMul = Mathf.Lerp(3.00f, 6.20f, nightFactor);
-                parcelSpotLight.intensity = targetIntensity * energy * spotDayNightMul;
-                parcelSpotLight.range = baseSpotRange * Mathf.Lerp(1.00f, 1.55f, nightFactor);
+                bool allowSpot = !Application.isMobilePlatform && eased > 0.01f;
+                parcelSpotLight.enabled = allowSpot;
+                if (allowSpot)
+                {
+                    parcelSpotLight.color = litColor;
+                    float spotDayNightMul = Mathf.Lerp(3.00f, 6.20f, nightFactor);
+                    parcelSpotLight.intensity = targetIntensity * energy * spotDayNightMul;
+                    parcelSpotLight.range = baseSpotRange * Mathf.Lerp(1.00f, 1.55f, nightFactor);
+                }
             }
 
             if (biomeNightFillLight != null)
@@ -199,7 +224,6 @@ namespace LittleStorm.World
                 if (glowMaterial.HasProperty("_Color")) glowMaterial.SetColor("_Color", c);
                 if (glowMaterial.HasProperty("_EmissionColor"))
                 {
-                    glowMaterial.EnableKeyword("_EMISSION");
                     glowMaterial.SetColor("_EmissionColor", litColor * (energy * Mathf.Lerp(2.15f, 2.85f, nightFactor)));
                 }
             }

@@ -20,9 +20,21 @@ namespace LittleStorm.Core
         private const float Contrast = 12f;
         private const float PostExposure = 0.10f;
 
+        private static VibrantColorGrading instance;
         private readonly HashSet<Material> upgradedMats = new();
         private Shader stylizedArtShader;
-        private float scanTimer;
+        private bool sceneDirty = true;
+        private float dirtyDelayTimer;
+
+        /// <summary>Notifies VibrantColorGrading to upgrade newly spawned parcel materials once (avoids periodic FindObjectsByType spikes).</summary>
+        public static void MarkSceneDirty()
+        {
+            if (instance != null)
+            {
+                instance.sceneDirty = true;
+                instance.dirtyDelayTimer = 0.35f;
+            }
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
@@ -35,6 +47,7 @@ namespace LittleStorm.Core
 
         private void Awake()
         {
+            instance = this;
             ApplyUltraQualitySettings();
             SetupCinematicVolume();
             stylizedArtShader = Shader.Find("LittleStorm/URP_StylizedArtLit");
@@ -51,17 +64,22 @@ namespace LittleStorm.Core
 
         private static void ApplyUltraQualitySettings()
         {
-            QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
+            bool isMobile = Application.isMobilePlatform;
+            QualitySettings.anisotropicFiltering = isMobile ? AnisotropicFiltering.Disable : AnisotropicFiltering.ForceEnable;
             QualitySettings.shadows = UnityEngine.ShadowQuality.All;
-            QualitySettings.shadowResolution = UnityEngine.ShadowResolution.VeryHigh;
-            QualitySettings.antiAliasing = 4;
+            QualitySettings.shadowResolution = isMobile ? UnityEngine.ShadowResolution.High : UnityEngine.ShadowResolution.VeryHigh;
+            QualitySettings.antiAliasing = isMobile ? 0 : 4;
 
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
             {
-                urp.msaaSampleCount = 4;
-                urp.renderScale = 1.0f;
-                urp.shadowDistance = Mathf.Max(urp.shadowDistance, 68f);
-                urp.shadowCascadeCount = Mathf.Max(urp.shadowCascadeCount, 3);
+                urp.msaaSampleCount = isMobile ? 1 : 4;
+                urp.renderScale = isMobile ? 0.85f : 1.0f;
+                // Isometric camera sits ~18m from player: 1-2 cascades with 0.60 split puts entire gameplay area in Cascade 0 (zero seam!)
+                urp.shadowDistance = isMobile ? 46f : 55f;
+                urp.shadowCascadeCount = isMobile ? 1 : 2;
+                urp.cascade2Split = 0.60f;
+                urp.shadowDepthBias = 0.35f;
+                urp.shadowNormalBias = 0.65f;
             }
         }
 
@@ -89,10 +107,13 @@ namespace LittleStorm.Core
             wb.temperature.Override(4f);
             wb.tint.Override(2f);
 
-            var bloom = profile.Add<Bloom>(true);
-            bloom.threshold.Override(0.92f);
-            bloom.intensity.Override(0.42f);
-            bloom.scatter.Override(0.72f);
+            if (!Application.isMobilePlatform)
+            {
+                var bloom = profile.Add<Bloom>(true);
+                bloom.threshold.Override(0.92f);
+                bloom.intensity.Override(0.42f);
+                bloom.scatter.Override(0.72f);
+            }
 
             var vignette = profile.Add<Vignette>(true);
             vignette.intensity.Override(0.16f);
@@ -107,13 +128,16 @@ namespace LittleStorm.Core
 
         private static void EnablePostOnCameras()
         {
+            bool isMobile = Application.isMobilePlatform;
             foreach (var cam in Camera.allCameras)
             {
                 var data = cam.GetUniversalAdditionalCameraData();
                 if (data != null)
                 {
                     data.renderPostProcessing = true;
-                    data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+                    data.antialiasing = isMobile
+                        ? AntialiasingMode.None
+                        : AntialiasingMode.SubpixelMorphologicalAntiAliasing;
                     data.antialiasingQuality = AntialiasingQuality.High;
                 }
             }
@@ -121,10 +145,11 @@ namespace LittleStorm.Core
 
         private void LateUpdate()
         {
-            scanTimer += Time.unscaledDeltaTime;
-            if (scanTimer >= 1.25f)
+            if (!sceneDirty) return;
+            dirtyDelayTimer -= Time.unscaledDeltaTime;
+            if (dirtyDelayTimer <= 0f)
             {
-                scanTimer = 0f;
+                sceneDirty = false;
                 EnablePostOnCameras();
                 UpgradeSceneMaterialsToStylizedArt();
             }
@@ -136,7 +161,7 @@ namespace LittleStorm.Core
                 stylizedArtShader = Shader.Find("LittleStorm/URP_StylizedArtLit");
             if (stylizedArtShader == null) return;
 
-            var renderers = FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            var renderers = FindObjectsByType<Renderer>(FindObjectsInactive.Exclude);
             for (int i = 0; i < renderers.Length; i++)
             {
                 var r = renderers[i];

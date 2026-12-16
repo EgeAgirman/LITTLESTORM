@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.IO;
 using UnityEngine;
 
@@ -22,6 +23,7 @@ namespace LittleStorm.Core
         public event Action<GameSaveData> OnLoaded;
 
         private string SavePath => Path.Combine(Application.persistentDataPath, fileName);
+        public bool HasSaveFile => File.Exists(SavePath);
 
         private void Awake()
         {
@@ -34,19 +36,31 @@ namespace LittleStorm.Core
             Instance = this;
         }
 
+        private bool hasCompletedInitialLoad;
+
         private void Start()
         {
-            if (autoLoadOnStart)
+            StartCoroutine(AutoLoadNextFrame());
+        }
+
+        private IEnumerator AutoLoadNextFrame()
+        {
+            // Wait 1 frame so ArchipelagoWorldGenerator.Start() finishes building parcelPlan
+            yield return null;
+            if (autoLoadOnStart || HasSaveFile)
             {
                 Load();
             }
+            hasCompletedInitialLoad = true;
         }
 
         private float autoSaveTimer;
-        private const float AutoSaveInterval = 60f;
+        private const float AutoSaveInterval = 15f;
 
         private void Update()
         {
+            if (!hasCompletedInitialLoad) return;
+
             autoSaveTimer += Time.unscaledDeltaTime;
             if (autoSaveTimer >= AutoSaveInterval)
             {
@@ -57,7 +71,15 @@ namespace LittleStorm.Core
 
         private void OnApplicationPause(bool paused)
         {
-            if (paused && autoSaveOnApplicationQuit)
+            if (paused && autoSaveOnApplicationQuit && hasCompletedInitialLoad)
+            {
+                Save();
+            }
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus && autoSaveOnApplicationQuit && hasCompletedInitialLoad)
             {
                 Save();
             }
@@ -65,7 +87,7 @@ namespace LittleStorm.Core
 
         private void OnApplicationQuit()
         {
-            if (autoSaveOnApplicationQuit)
+            if (autoSaveOnApplicationQuit && hasCompletedInitialLoad)
             {
                 Save();
             }
@@ -96,24 +118,32 @@ namespace LittleStorm.Core
                 return false;
             }
 
-            string json = File.ReadAllText(SavePath);
-            var data = JsonUtility.FromJson<GameSaveData>(json);
-            if (data == null)
+            try
             {
+                string json = File.ReadAllText(SavePath);
+                var data = JsonUtility.FromJson<GameSaveData>(json);
+                if (data == null)
+                {
+                    return false;
+                }
+
+                var saveables = FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include);
+                for (int i = 0; i < saveables.Length; i++)
+                {
+                    if (saveables[i] is ISaveable saveable)
+                    {
+                        saveable.RestoreState(data);
+                    }
+                }
+
+                OnLoaded?.Invoke(data);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[SaveSystem] Failed to load save file: {ex.Message}");
                 return false;
             }
-
-            var saveables = FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include);
-            for (int i = 0; i < saveables.Length; i++)
-            {
-                if (saveables[i] is ISaveable saveable)
-                {
-                    saveable.RestoreState(data);
-                }
-            }
-
-            OnLoaded?.Invoke(data);
-            return true;
         }
 
         public void DeleteSave()
